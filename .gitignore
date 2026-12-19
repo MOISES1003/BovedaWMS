@@ -1,0 +1,25 @@
+# Secretos y entorno local
+.env
+.env.*
+!.env.example
+*.local
+
+# Backend .NET
+bin/
+obj/
+out/
+artifacts/
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Editores / SO
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

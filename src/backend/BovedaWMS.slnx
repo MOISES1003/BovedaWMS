@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="../../tests/BovedaWMS.Tests/BovedaWMS.Tests.csproj" />
+  <Project Path="BovedaWMS.Api/BovedaWMS.Api.csproj" />
+  <Project Path="BovedaWMS.Application/BovedaWMS.Application.csproj" />
+  <Project Path="BovedaWMS.Domain/BovedaWMS.Domain.csproj" />
+  <Project Path="BovedaWMS.Infrastructure/BovedaWMS.Infrastructure.csproj" />
+</Solution>

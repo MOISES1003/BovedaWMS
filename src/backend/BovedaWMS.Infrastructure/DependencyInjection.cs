@@ -1,0 +1,42 @@
+using BovedaWMS.Application.Almacen;
+using BovedaWMS.Application.Identidad;
+using BovedaWMS.Domain.Identidad;
+using BovedaWMS.Infrastructure.Almacen;
+using BovedaWMS.Infrastructure.Persistencia;
+using BovedaWMS.Infrastructure.Seguridad;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BovedaWMS.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Cadena real (Neon) llega por variable de entorno
+        // ConnectionStrings__BovedaWMS; nunca se commitea (docs/development/).
+        var connectionString = configuration.GetConnectionString("BovedaWMS")
+            ?? "Host=localhost;Database=boveda_wms_dev";
+
+        services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+
+        services.AddDbContext<BovedaWMSDbContext>(options =>
+            options.UseNpgsql(connectionString));
+
+        // Identity (AddIdentity) se registra en la Api: es el composition root
+        // y el único proyecto con el framework web referenciado.
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAdminUsuariosService, AdminUsuariosService>();
+        services.AddScoped<IAlmacenService, AlmacenService>();
+        services.AddScoped<IReferenciasAlmacen, ReferenciasAlmacen>();
+
+        return services;
+    }
+}

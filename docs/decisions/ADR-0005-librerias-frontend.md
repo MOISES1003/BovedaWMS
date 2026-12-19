@@ -1,0 +1,49 @@
+# ADR-0005: Librerías frontend mínimas y componentes propios
+
+- Estado: Aceptado
+- Fecha: 2026-12-17
+
+## Contexto
+
+El stack frontend está decidido (React + TypeScript + Vite, ADR-0001), pero
+no qué librerías lo acompañan. Es un proyecto personal con un solo
+desarrollador: cada dependencia es mantenimiento futuro, así que se propone
+el conjunto mínimo que cubre ruteo, datos del servidor, formularios e
+interfaz, alineado con `docs/architecture/estructura-frontend.md`.
+
+## Opciones consideradas
+
+1. **Conjunto mínimo moderno:** React Router + TanStack Query + `fetch`
+   propio + React Hook Form/Zod + Tailwind CSS con componentes propios
+   sobre primitivos Radix.
+2. Framework UI completo (MUI o Ant Design): rápido para tablas/formularios,
+   pero pesado, con estética muy marcada y mucho CSS ajeno que aprender.
+3. Cero librerías (todo a mano): mínimo mantenimiento externo, máximo
+   trabajo propio en ruteo, caché de servidor y accesibilidad.
+
+## Decisión propuesta
+
+- **React Router** para rutas y guardas por rol.
+- **TanStack Query** para estado del servidor (caché, reintentos, refresh
+  tras 401 coordinado con el cliente HTTP).
+- **HTTP con `fetch` nativo** envuelto en `lib/api.ts` (JWT en memoria,
+  *refresh* automático una vez, errores `ProblemDetails` tipados).
+- **React Hook Form + Zod** solo en formularios con validación relevante.
+- **Tailwind CSS + componentes propios** sobre primitivos Radix (accesibles)
+  para los componentes base de `diseno-interfaz.md`.
+- **SweetAlert2** para alertas centradas tipo SweetAlert (confirmar
+  acciones destructivas/irreversibles y avisos puntuales), según los
+  patrones de `diseno-interfaz.md`; los formularios siguen yendo en
+  drawer lateral.
+
+Ninguna dependencia se instala hasta aprobar este ADR y la spec que la
+introduce (normalmente la spec-001 para ruteo/cliente HTTP).
+
+## Consecuencias
+
+- Positivo: pocas dependencias, cada una con responsabilidad única;
+  componentes visuales propios reutilizables entre módulos.
+- Coste: hay que construir y mantener los componentes base (tabla, drawer,
+  badge…) en lugar de traerlos hechos.
+- Riesgo: si el alcance visual crece, reevaluar con un ADR que reemplace a
+  este; no mezclar dos frameworks UI.
