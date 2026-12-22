@@ -6,29 +6,32 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace BovedaWMS.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class AlmacenesSpec002 : Migration
+    public partial class CatalogoProductosYLotes : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "almacenes",
+                name: "productos",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     EmpresaId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Codigo = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Sku = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     Nombre = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Direccion = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    Descripcion = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    UnidadMedida = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    CodigoBarras = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    RequiereLote = table.Column<bool>(type: "boolean", nullable: false),
                     Activo = table.Column<bool>(type: "boolean", nullable: false),
                     CreadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     ActualizadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_almacenes", x => x.Id);
+                    table.PrimaryKey("PK_productos", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_almacenes_empresas_EmpresaId",
+                        name: "FK_productos_empresas_EmpresaId",
                         column: x => x.EmpresaId,
                         principalTable: "empresas",
                         principalColumn: "Id",
@@ -36,65 +39,51 @@ namespace BovedaWMS.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "zonas",
+                name: "lotes",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    AlmacenId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Nombre = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    EmpresaId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ProductoId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Codigo = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    FechaElaboracion = table.Column<DateOnly>(type: "date", nullable: true),
+                    FechaVencimiento = table.Column<DateOnly>(type: "date", nullable: true),
                     Activo = table.Column<bool>(type: "boolean", nullable: false),
                     CreadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     ActualizadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_zonas", x => x.Id);
+                    table.PrimaryKey("PK_lotes", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_zonas_almacenes_AlmacenId",
-                        column: x => x.AlmacenId,
-                        principalTable: "almacenes",
+                        name: "FK_lotes_empresas_EmpresaId",
+                        column: x => x.EmpresaId,
+                        principalTable: "empresas",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "ubicaciones",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ZonaId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Codigo = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    Activo = table.Column<bool>(type: "boolean", nullable: false),
-                    CreadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    ActualizadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ubicaciones", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ubicaciones_zonas_ZonaId",
-                        column: x => x.ZonaId,
-                        principalTable: "zonas",
+                        name: "FK_lotes_productos_ProductoId",
+                        column: x => x.ProductoId,
+                        principalTable: "productos",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_almacenes_EmpresaId_Codigo",
-                table: "almacenes",
-                columns: new[] { "EmpresaId", "Codigo" },
+                name: "IX_lotes_EmpresaId_ProductoId_Codigo",
+                table: "lotes",
+                columns: new[] { "EmpresaId", "ProductoId", "Codigo" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ubicaciones_ZonaId_Codigo",
-                table: "ubicaciones",
-                columns: new[] { "ZonaId", "Codigo" },
-                unique: true);
+                name: "IX_lotes_ProductoId",
+                table: "lotes",
+                column: "ProductoId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_zonas_AlmacenId_Nombre",
-                table: "zonas",
-                columns: new[] { "AlmacenId", "Nombre" },
+                name: "IX_productos_EmpresaId_Sku",
+                table: "productos",
+                columns: new[] { "EmpresaId", "Sku" },
                 unique: true);
         }
 
@@ -102,13 +91,10 @@ namespace BovedaWMS.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ubicaciones");
+                name: "lotes");
 
             migrationBuilder.DropTable(
-                name: "zonas");
-
-            migrationBuilder.DropTable(
-                name: "almacenes");
+                name: "productos");
         }
     }
 }

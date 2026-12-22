@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BovedaWMS.Api.Seguridad;
 using BovedaWMS.Application.Identidad;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,15 +8,12 @@ namespace BovedaWMS.Api.Controllers.Identidad;
 
 [ApiController]
 [Route("api/v1/auth")]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService, ISesionService sesionService) : ControllerBase
 {
-    public const string RefreshCookieName = "boveda_refresh";
-    private const string RefreshCookiePath = "/api/v1/auth";
-
     /// <summary>Bootstrap: crea el primer Administrador solo si no hay usuarios (luego responde 409).</summary>
     [HttpPost("register")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SesionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RegistrarPrimerUsuario(
@@ -25,10 +23,10 @@ public class AuthController(IAuthService authService) : ControllerBase
         return Emitir(result);
     }
 
-    /// <summary>Inicia sesión con correo y contraseña; devuelve JWT y cookie de refresh.</summary>
+    /// <summary>Inicia sesión con correo y contraseña; entrega el JWT en cookie HttpOnly.</summary>
     [HttpPost("login")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SesionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
@@ -39,7 +37,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     /// <summary>Inicia sesión con Google; vincula la cuenta por correo verificado (o crea el primer Administrador si el sistema está vacío).</summary>
     [HttpPost("google")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SesionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> LoginGoogle(GoogleLoginRequest request, CancellationToken ct)
@@ -48,58 +46,60 @@ public class AuthController(IAuthService authService) : ControllerBase
         return Emitir(result);
     }
 
-    /// <summary>Renueva el JWT rotando la cookie de refresh.</summary>
-    [HttpPost("refresh")]
-    [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Refresh(CancellationToken ct)
-    {
-        var raw = Request.Cookies.TryGetValue(RefreshCookieName, out var value) ? value : null;
-        if (string.IsNullOrWhiteSpace(raw))
-            throw AuthException.SesionInvalida();
-
-        var result = await authService.RefreshAsync(raw, ct);
-        return Emitir(result);
-    }
-
-    /// <summary>Cierra la sesión: revoca el refresh token y borra la cookie.</summary>
+    /// <summary>
+    /// Cierra la sesión actual: revoca la sesión en servidor y borra la cookie.
+    /// No cierra la cuenta de Google ni otras sesiones del usuario.
+    /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout(CancellationToken ct)
     {
-        var raw = Request.Cookies.TryGetValue(RefreshCookieName, out var value) ? value : null;
-        await authService.RevokeAsync(raw, ct);
-        Response.Cookies.Delete(RefreshCookieName, CookieOptionsRefresh());
+        if (User.Identity?.IsAuthenticated == true &&
+            Guid.TryParse(User.FindFirstValue("sid"), out var sesionId))
+        {
+            await sesionService.RevocarAsync(sesionId, ct);
+        }
+
+        SesionCookie.Borrar(HttpContext);
         return NoContent();
     }
 
-    /// <summary>Usuario autenticado actual (rol y empresa del token).</summary>
+    /// <summary>
+    /// Cierra la sesión en todos los dispositivos del usuario. Solo afecta las
+    /// sesiones de BovedaWMS; la sesión de Google (u otros servicios) no se toca.
+    /// </summary>
+    [HttpPost("logout-all")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> LogoutAll(CancellationToken ct)
+    {
+        var usuarioId = Guid.Parse(
+            User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        await sesionService.RevocarTodasAsync(usuarioId, ct);
+        SesionCookie.Borrar(HttpContext);
+        return NoContent();
+    }
+
+    /// <summary>Usuario autenticado actual (rol y empresa) y fin de la sesión deslizante.</summary>
     [HttpGet("me")]
     [Authorize]
-    [ProducesResponseType(typeof(UsuarioDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SesionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Me(CancellationToken ct)
     {
         var usuarioId = Guid.Parse(
             User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        return Ok(await authService.GetMeAsync(usuarioId, ct));
+        var sesion = HttpContext.Items[SesionDeslizanteMiddleware.ItemKey] as SesionEmitida
+            ?? throw AuthException.SesionInvalida();
+        var usuario = await authService.GetMeAsync(usuarioId, ct);
+        return Ok(new SesionDto(sesion.ExpiraEn, usuario));
     }
 
     private IActionResult Emitir(AuthResultado result)
     {
-        Response.Cookies.Append(RefreshCookieName, result.RefreshTokenRaw, CookieOptionsRefresh(result.RefreshExpiresAt));
-        return Ok(new AuthResponseDto(result.AccessToken, result.ExpiresAt, result.Usuario));
+        SesionCookie.Escribir(HttpContext, result.Token, result.ExpiraEn);
+        return Ok(new SesionDto(result.ExpiraEn, result.Usuario));
     }
-
-    private CookieOptions CookieOptionsRefresh(DateTime? expiresAt = null) => new()
-    {
-        HttpOnly = true,
-        Secure = Request.IsHttps,
-        SameSite = SameSiteMode.Lax,
-        Path = RefreshCookiePath,
-        Expires = expiresAt,
-        IsEssential = true,
-    };
 }

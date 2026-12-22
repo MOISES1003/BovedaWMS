@@ -12,7 +12,7 @@ public class AlmacenConfiguration : IEntityTypeConfiguration<AlmacenEntidad>
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Codigo).HasMaxLength(20).IsRequired();
         builder.Property(a => a.Nombre).HasMaxLength(200).IsRequired();
-        builder.Property(a => a.Direccion).HasMaxLength(300);
+        builder.Property(a => a.Direccion).HasMaxLength(300).IsRequired();
 
         builder.HasIndex(a => new { a.EmpresaId, a.Codigo }).IsUnique();
         builder.HasOne(a => a.Empresa)

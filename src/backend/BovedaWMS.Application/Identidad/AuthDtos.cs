@@ -11,28 +11,51 @@ public record UsuarioDto(
     Guid Id,
     string NombreCompleto,
     string Email,
-    Guid EmpresaId,
+    Guid? EmpresaId,
+    bool EmpresaPendiente,
     IReadOnlyList<string> Roles,
     bool Activo);
 
-public record AuthResponseDto(
-    string AccessToken,
-    DateTime ExpiresAt,
+/// <summary>
+/// Respuesta de sesión. El JWT no viaja en el cuerpo: se entrega en la cookie
+/// HttpOnly `boveda_sesion` (ADR-0007). `ExpiraEn` permite al frontend
+/// programar el aviso/redirección por inactividad.
+/// </summary>
+public record SesionDto(
+    DateTime ExpiraEn,
     UsuarioDto Usuario);
 
 public record CrearUsuarioRequest(
     string NombreCompleto,
     string Email,
     string Password,
-    string Rol,
-    Guid? EmpresaId);
+    string Rol);
+
+/// <summary>Configuración inicial de una unidad de medida en el onboarding (ADR-0009).</summary>
+public record CrearEmpresaUnidadMedidaRequest(
+    Guid UnidadMedidaId,
+    int Decimales,
+    decimal CantidadMinima,
+    decimal Incremento);
+
+/// <summary>
+/// Alta de la empresa del Administrador tras el login (onboarding, ADR-0006).
+/// Enmienda 2026-12-22: exige seleccionar al menos una unidad de medida con
+/// su configuración inicial (ADR-0009); no se asume ninguna por defecto.
+/// </summary>
+public record CrearEmpresaRequest(
+    string Nombre,
+    string Ruc,
+    string Direccion,
+    string? Telefono,
+    string? Email,
+    IReadOnlyList<CrearEmpresaUnidadMedidaRequest>? UnidadesMedida);
 
 public record RestablecerPasswordRequest(string NuevaPassword);
 
-/// <summary>Resultado interno: además del DTO público lleva el refresh en crudo (solo para la cookie).</summary>
+/// <summary>Resultado interno: el token solo se usa para escribir la cookie.</summary>
 public record AuthResultado(
-    string AccessToken,
-    DateTime ExpiresAt,
+    string Token,
+    DateTime ExpiraEn,
     UsuarioDto Usuario,
-    string RefreshTokenRaw,
-    DateTime RefreshExpiresAt);
+    Guid SesionId);

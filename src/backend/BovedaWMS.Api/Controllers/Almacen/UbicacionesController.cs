@@ -16,7 +16,7 @@ public class UbicacionesController(IAlmacenService almacenService) : ControllerB
     private Guid EmpresaActorId =>
         Guid.TryParse(User.FindFirstValue("empresaId"), out var id)
             ? id
-            : throw new AuthException("EMPRESA_NO_RESUELTA", "El token no identifica una empresa.", 403);
+            : throw new AuthException("EMPRESA_PENDIENTE", "La cuenta aún no tiene empresa registrada.", 403);
 
     /// <summary>Edita una ubicación; con `activo=false` la desactiva (baja lógica).</summary>
     [HttpPut("{id:guid}")]

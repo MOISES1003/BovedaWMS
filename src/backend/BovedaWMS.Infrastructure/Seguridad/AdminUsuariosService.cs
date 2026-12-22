@@ -11,7 +11,7 @@ namespace BovedaWMS.Infrastructure.Seguridad;
 /// <summary>Administración de usuarios por el Administrador (spec-001 CA-08). Siempre acotado a su empresa (R-12).</summary>
 public class AdminUsuariosService(
     UserManager<UsuarioApp> userManager,
-    IRefreshTokenService refreshTokenService,
+    ISesionService sesionService,
     BovedaWMSDbContext db) : IAdminUsuariosService
 {
     public async Task<UsuarioDto> CrearAsync(
@@ -19,9 +19,6 @@ public class AdminUsuariosService(
     {
         if (!Roles.Todos.Contains(request.Rol))
             throw new AuthException("ROL_INVALIDO", $"Rol no reconocido: {request.Rol}", 400);
-
-        if (request.EmpresaId is { } empresaDistinta && empresaDistinta != empresaActorId)
-            throw new AuthException("EMPRESA_DISTINTA", "Un Administrador solo crea usuarios en su empresa.", 403);
 
         if (await userManager.FindByEmailAsync(request.Email) is not null)
             throw new AuthException("EMAIL_DUPLICADO", "Ya existe una cuenta con este correo.", 409);
@@ -85,7 +82,7 @@ public class AdminUsuariosService(
         var user = await FindInEmpresaAsync(usuarioId, empresaActorId, ct);
         user.Activo = false;
         await userManager.UpdateAsync(user);
-        await refreshTokenService.RevocarTodosAsync(user.Id, ct);
+        await sesionService.RevocarTodasAsync(user.Id, ct);
     }
 
     public async Task RestablecerPasswordAsync(
@@ -103,7 +100,7 @@ public class AdminUsuariosService(
                 400);
         }
 
-        await refreshTokenService.RevocarTodosAsync(user.Id, ct);
+        await sesionService.RevocarTodasAsync(user.Id, ct);
     }
 
     private async Task<UsuarioApp> FindInEmpresaAsync(Guid usuarioId, Guid empresaActorId, CancellationToken ct)
@@ -121,6 +118,7 @@ public class AdminUsuariosService(
             user.NombreCompleto,
             user.Email ?? user.UserName ?? string.Empty,
             user.EmpresaId,
+            user.EmpresaId is null,
             roles.ToList(),
             user.Activo);
     }

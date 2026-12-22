@@ -1,14 +1,20 @@
 using BovedaWMS.Application.Almacen;
+using BovedaWMS.Domain.Pedidos;
+using BovedaWMS.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
 
 namespace BovedaWMS.Infrastructure.Almacen;
 
 /// <summary>
-/// Sin referencias vivas todavía: Pedidos (spec-004) e Inventario (spec-006)
-/// aún no existen. Cuando lleguen, esta implementación consultará sus datos
-/// a través de sus servicios (modulos.md, regla 1) sin tocar este módulo.
+/// Referencias vivas de Pedidos sobre un almacén (spec-004): un almacén con
+/// pedidos abiertos no puede desactivarse (spec-002, CA-03).
 /// </summary>
-public class ReferenciasAlmacen : IReferenciasAlmacen
+public class ReferenciasAlmacen(BovedaWMSDbContext db) : IReferenciasAlmacen
 {
     public Task<bool> TienePedidosAbiertosAsync(Guid almacenId, CancellationToken ct = default) =>
-        Task.FromResult(false);
+        db.Set<Pedido>().AnyAsync(p =>
+            p.AlmacenId == almacenId &&
+            p.Estado != EstadosPedido.Entregado &&
+            p.Estado != EstadosPedido.Cancelado &&
+            p.Estado != EstadosPedido.Devuelto, ct);
 }

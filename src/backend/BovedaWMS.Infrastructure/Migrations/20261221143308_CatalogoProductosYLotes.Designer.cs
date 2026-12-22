@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BovedaWMS.Infrastructure.Migrations
 {
     [DbContext(typeof(BovedaWMSDbContext))]
-    [Migration("20261218140016_AlmacenesSpec002")]
-    partial class AlmacenesSpec002
+    [Migration("20261221143308_CatalogoProductosYLotes")]
+    partial class CatalogoProductosYLotes
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -80,24 +80,40 @@ namespace BovedaWMS.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Direccion")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("MinutosInactividadSesion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60);
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Ruc")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.HasKey("Id");
 
-                    b.ToTable("empresas", (string)null);
+                    b.HasIndex("Ruc")
+                        .IsUnique();
 
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111111"),
-                            Activo = true,
-                            ActualizadoEn = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CreadoEn = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Nombre = "Empresa Principal"
-                        });
+                    b.ToTable("empresas", (string)null);
                 });
 
             modelBuilder.Entity("BovedaWMS.Domain.Almacen.Ubicacion", b =>
@@ -162,7 +178,131 @@ namespace BovedaWMS.Infrastructure.Migrations
                     b.ToTable("zonas", (string)null);
                 });
 
-            modelBuilder.Entity("BovedaWMS.Domain.Identidad.SesionRefresco", b =>
+            modelBuilder.Entity("BovedaWMS.Domain.Catalogo.Lote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("FechaElaboracion")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("FechaVencimiento")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductoId");
+
+                    b.HasIndex("EmpresaId", "ProductoId", "Codigo")
+                        .IsUnique();
+
+                    b.ToTable("lotes", (string)null);
+                });
+
+            modelBuilder.Entity("BovedaWMS.Domain.Catalogo.Producto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CodigoBarras")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("RequiereLote")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("UnidadMedida")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "Sku")
+                        .IsUnique();
+
+                    b.ToTable("productos", (string)null);
+                });
+
+            modelBuilder.Entity("BovedaWMS.Domain.Identidad.SesionToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("EmitidoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SesionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("SesionId", "EmitidoEn");
+
+                    b.ToTable("sesiones_token", (string)null);
+                });
+
+            modelBuilder.Entity("BovedaWMS.Domain.Identidad.SesionUsuario", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -171,36 +311,29 @@ namespace BovedaWMS.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("EmpresaId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTime>("ExpiraEn")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("ReemplazadoPorId")
-                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("RevocadoEn")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("TokenHash")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                    b.Property<string>("RevocadoMotivo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("UltimaActividadEn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("UsuarioId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReemplazadoPorId");
-
-                    b.HasIndex("TokenHash")
-                        .IsUnique();
-
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("sesiones_refresco", (string)null);
+                    b.HasIndex("UsuarioId", "RevocadoEn");
+
+                    b.ToTable("sesiones_usuario", (string)null);
                 });
 
             modelBuilder.Entity("BovedaWMS.Domain.Identidad.UsuarioApp", b =>
@@ -226,7 +359,7 @@ namespace BovedaWMS.Infrastructure.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid>("EmpresaId")
+                    b.Property<Guid?>("EmpresaId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("LockoutEnabled")
@@ -305,43 +438,6 @@ namespace BovedaWMS.Infrastructure.Migrations
                         .HasDatabaseName("RoleNameIndex");
 
                     b.ToTable("roles", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("22222222-2222-2222-2222-222222222201"),
-                            ConcurrencyStamp = "22222222-2222-2222-2222-222222222201",
-                            Name = "Administrador",
-                            NormalizedName = "ADMINISTRADOR"
-                        },
-                        new
-                        {
-                            Id = new Guid("22222222-2222-2222-2222-222222222202"),
-                            ConcurrencyStamp = "22222222-2222-2222-2222-222222222202",
-                            Name = "Supervisor",
-                            NormalizedName = "SUPERVISOR"
-                        },
-                        new
-                        {
-                            Id = new Guid("22222222-2222-2222-2222-222222222203"),
-                            ConcurrencyStamp = "22222222-2222-2222-2222-222222222203",
-                            Name = "Operario",
-                            NormalizedName = "OPERARIO"
-                        },
-                        new
-                        {
-                            Id = new Guid("22222222-2222-2222-2222-222222222204"),
-                            ConcurrencyStamp = "22222222-2222-2222-2222-222222222204",
-                            Name = "Cliente",
-                            NormalizedName = "CLIENTE"
-                        },
-                        new
-                        {
-                            Id = new Guid("22222222-2222-2222-2222-222222222205"),
-                            ConcurrencyStamp = "22222222-2222-2222-2222-222222222205",
-                            Name = "Transportista",
-                            NormalizedName = "TRANSPORTISTA"
-                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -480,20 +576,54 @@ namespace BovedaWMS.Infrastructure.Migrations
                     b.Navigation("Almacen");
                 });
 
-            modelBuilder.Entity("BovedaWMS.Domain.Identidad.SesionRefresco", b =>
+            modelBuilder.Entity("BovedaWMS.Domain.Catalogo.Lote", b =>
                 {
-                    b.HasOne("BovedaWMS.Domain.Identidad.SesionRefresco", "ReemplazadoPor")
+                    b.HasOne("BovedaWMS.Domain.Almacen.Empresa", "Empresa")
                         .WithMany()
-                        .HasForeignKey("ReemplazadoPorId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
+                    b.HasOne("BovedaWMS.Domain.Catalogo.Producto", "Producto")
+                        .WithMany("Lotes")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Empresa");
+
+                    b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("BovedaWMS.Domain.Catalogo.Producto", b =>
+                {
+                    b.HasOne("BovedaWMS.Domain.Almacen.Empresa", "Empresa")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Empresa");
+                });
+
+            modelBuilder.Entity("BovedaWMS.Domain.Identidad.SesionToken", b =>
+                {
+                    b.HasOne("BovedaWMS.Domain.Identidad.SesionUsuario", "Sesion")
+                        .WithMany("Tokens")
+                        .HasForeignKey("SesionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Sesion");
+                });
+
+            modelBuilder.Entity("BovedaWMS.Domain.Identidad.SesionUsuario", b =>
+                {
                     b.HasOne("BovedaWMS.Domain.Identidad.UsuarioApp", "Usuario")
                         .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("ReemplazadoPor");
 
                     b.Navigation("Usuario");
                 });
@@ -502,9 +632,7 @@ namespace BovedaWMS.Infrastructure.Migrations
                 {
                     b.HasOne("BovedaWMS.Domain.Almacen.Empresa", "Empresa")
                         .WithMany()
-                        .HasForeignKey("EmpresaId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("EmpresaId");
 
                     b.Navigation("Empresa");
                 });
@@ -568,6 +696,16 @@ namespace BovedaWMS.Infrastructure.Migrations
             modelBuilder.Entity("BovedaWMS.Domain.Almacen.Zona", b =>
                 {
                     b.Navigation("Ubicaciones");
+                });
+
+            modelBuilder.Entity("BovedaWMS.Domain.Catalogo.Producto", b =>
+                {
+                    b.Navigation("Lotes");
+                });
+
+            modelBuilder.Entity("BovedaWMS.Domain.Identidad.SesionUsuario", b =>
+                {
+                    b.Navigation("Tokens");
                 });
 #pragma warning restore 612, 618
         }

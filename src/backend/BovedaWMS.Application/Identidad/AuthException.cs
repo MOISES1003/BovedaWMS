@@ -12,6 +12,9 @@ public class AuthException(string code, string message, int httpStatus = 401) : 
     public static AuthException SesionInvalida() =>
         new("SESION_INVALIDA", "La sesión no es válida o caducó; inicia sesión de nuevo.");
 
+    public static AuthException SesionExpirada() =>
+        new("SESION_EXPIRADA", "La sesión expiró por inactividad; inicia sesión de nuevo.");
+
     public static AuthException CuentaDeshabilitada() =>
         new("CUENTA_DESHABILITADA", "Esta cuenta está deshabilitada. Contacta al Administrador.");
 

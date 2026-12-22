@@ -1,7 +1,11 @@
 using BovedaWMS.Application.Almacen;
+using BovedaWMS.Application.Catalogo;
 using BovedaWMS.Application.Identidad;
+using BovedaWMS.Application.Pedidos;
 using BovedaWMS.Domain.Identidad;
 using BovedaWMS.Infrastructure.Almacen;
+using BovedaWMS.Infrastructure.Catalogo;
+using BovedaWMS.Infrastructure.Pedidos;
 using BovedaWMS.Infrastructure.Persistencia;
 using BovedaWMS.Infrastructure.Seguridad;
 using Microsoft.AspNetCore.Identity;
@@ -31,11 +35,16 @@ public static class DependencyInjection
         // y el único proyecto con el framework web referenciado.
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
-        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.AddScoped<ISesionService, SesionService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IAdminUsuariosService, AdminUsuariosService>();
         services.AddScoped<IAlmacenService, AlmacenService>();
+        services.AddScoped<ITaxonomiaService, TaxonomiaService>();
         services.AddScoped<IReferenciasAlmacen, ReferenciasAlmacen>();
+        services.AddScoped<ICatalogoService, CatalogoService>();
+        services.AddScoped<IUnidadesMedidaService, UnidadesMedidaService>();
+        services.AddScoped<IPedidosService, PedidosService>();
 
         return services;
     }

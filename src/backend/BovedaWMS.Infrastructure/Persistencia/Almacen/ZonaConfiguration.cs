@@ -10,12 +10,18 @@ public class ZonaConfiguration : IEntityTypeConfiguration<Zona>
     {
         builder.ToTable("zonas");
         builder.HasKey(z => z.Id);
-        builder.Property(z => z.Nombre).HasMaxLength(200).IsRequired();
 
-        builder.HasIndex(z => new { z.AlmacenId, z.Nombre }).IsUnique();
+        // Enmienda 2026-12-22: sin texto libre; referencia la taxonomía.
+        builder.HasIndex(z => new { z.AlmacenId, z.TaxonomiaZonaId }).IsUnique();
+
         builder.HasOne(z => z.Almacen)
             .WithMany(a => a.Zonas)
             .HasForeignKey(z => z.AlmacenId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(z => z.TaxonomiaZona)
+            .WithMany(t => t.ZonasFisicas)
+            .HasForeignKey(z => z.TaxonomiaZonaId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -4,12 +4,10 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-#pragma warning disable CA1814 // Prefer jagged arrays over multidimensional
-
 namespace BovedaWMS.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class InicialSpec001 : Migration
+    public partial class Inicial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -20,6 +18,10 @@ namespace BovedaWMS.Infrastructure.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     Nombre = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Ruc = table.Column<string>(type: "character varying(11)", maxLength: 11, nullable: false),
+                    Direccion = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                    Telefono = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    Email = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     Activo = table.Column<bool>(type: "boolean", nullable: false),
                     CreadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     ActualizadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
@@ -44,12 +46,36 @@ namespace BovedaWMS.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "almacenes",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    EmpresaId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Codigo = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Nombre = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Direccion = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    Activo = table.Column<bool>(type: "boolean", nullable: false),
+                    CreadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ActualizadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_almacenes", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_almacenes_empresas_EmpresaId",
+                        column: x => x.EmpresaId,
+                        principalTable: "empresas",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "usuarios",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     NombreCompleto = table.Column<string>(type: "text", nullable: false),
-                    EmpresaId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EmpresaId = table.Column<Guid>(type: "uuid", nullable: true),
                     Activo = table.Column<bool>(type: "boolean", nullable: false),
                     UserName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
                     NormalizedUserName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
@@ -73,8 +99,7 @@ namespace BovedaWMS.Infrastructure.Migrations
                         name: "FK_usuarios_empresas_EmpresaId",
                         column: x => x.EmpresaId,
                         principalTable: "empresas",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -99,12 +124,33 @@ namespace BovedaWMS.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "zonas",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    AlmacenId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Nombre = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Activo = table.Column<bool>(type: "boolean", nullable: false),
+                    CreadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ActualizadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_zonas", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_zonas_almacenes_AlmacenId",
+                        column: x => x.AlmacenId,
+                        principalTable: "almacenes",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "sesiones_refresco",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     UsuarioId = table.Column<Guid>(type: "uuid", nullable: false),
-                    EmpresaId = table.Column<Guid>(type: "uuid", nullable: false),
                     TokenHash = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                     CreadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     ExpiraEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -213,22 +259,39 @@ namespace BovedaWMS.Infrastructure.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.InsertData(
-                table: "empresas",
-                columns: new[] { "Id", "Activo", "ActualizadoEn", "CreadoEn", "Nombre" },
-                values: new object[] { new Guid("11111111-1111-1111-1111-111111111111"), true, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Empresa Principal" });
-
-            migrationBuilder.InsertData(
-                table: "roles",
-                columns: new[] { "Id", "ConcurrencyStamp", "Name", "NormalizedName" },
-                values: new object[,]
+            migrationBuilder.CreateTable(
+                name: "ubicaciones",
+                columns: table => new
                 {
-                    { new Guid("22222222-2222-2222-2222-222222222201"), "22222222-2222-2222-2222-222222222201", "Administrador", "ADMINISTRADOR" },
-                    { new Guid("22222222-2222-2222-2222-222222222202"), "22222222-2222-2222-2222-222222222202", "Supervisor", "SUPERVISOR" },
-                    { new Guid("22222222-2222-2222-2222-222222222203"), "22222222-2222-2222-2222-222222222203", "Operario", "OPERARIO" },
-                    { new Guid("22222222-2222-2222-2222-222222222204"), "22222222-2222-2222-2222-222222222204", "Cliente", "CLIENTE" },
-                    { new Guid("22222222-2222-2222-2222-222222222205"), "22222222-2222-2222-2222-222222222205", "Transportista", "TRANSPORTISTA" }
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ZonaId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Codigo = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    Activo = table.Column<bool>(type: "boolean", nullable: false),
+                    CreadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ActualizadoEn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ubicaciones", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ubicaciones_zonas_ZonaId",
+                        column: x => x.ZonaId,
+                        principalTable: "zonas",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_almacenes_EmpresaId_Codigo",
+                table: "almacenes",
+                columns: new[] { "EmpresaId", "Codigo" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_empresas_Ruc",
+                table: "empresas",
+                column: "Ruc",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_rol_reclamaciones_RoleId",
@@ -256,6 +319,12 @@ namespace BovedaWMS.Infrastructure.Migrations
                 name: "IX_sesiones_refresco_UsuarioId",
                 table: "sesiones_refresco",
                 column: "UsuarioId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ubicaciones_ZonaId_Codigo",
+                table: "ubicaciones",
+                columns: new[] { "ZonaId", "Codigo" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_usuario_logins_UserId",
@@ -287,6 +356,12 @@ namespace BovedaWMS.Infrastructure.Migrations
                 name: "IX_usuarios_roles_RoleId",
                 table: "usuarios_roles",
                 column: "RoleId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_zonas_AlmacenId_Nombre",
+                table: "zonas",
+                columns: new[] { "AlmacenId", "Nombre" },
+                unique: true);
         }
 
         /// <inheritdoc />
@@ -297,6 +372,9 @@ namespace BovedaWMS.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "sesiones_refresco");
+
+            migrationBuilder.DropTable(
+                name: "ubicaciones");
 
             migrationBuilder.DropTable(
                 name: "usuario_logins");
@@ -311,10 +389,16 @@ namespace BovedaWMS.Infrastructure.Migrations
                 name: "usuarios_roles");
 
             migrationBuilder.DropTable(
+                name: "zonas");
+
+            migrationBuilder.DropTable(
                 name: "roles");
 
             migrationBuilder.DropTable(
                 name: "usuarios");
+
+            migrationBuilder.DropTable(
+                name: "almacenes");
 
             migrationBuilder.DropTable(
                 name: "empresas");

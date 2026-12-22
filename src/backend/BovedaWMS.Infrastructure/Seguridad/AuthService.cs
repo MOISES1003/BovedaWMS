@@ -1,5 +1,4 @@
 using BovedaWMS.Application.Identidad;
-using BovedaWMS.Domain.Almacen;
 using BovedaWMS.Domain.Identidad;
 using BovedaWMS.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Identity;
@@ -9,15 +8,15 @@ namespace BovedaWMS.Infrastructure.Seguridad;
 
 public class AuthService(
     UserManager<UsuarioApp> userManager,
-    IJwtTokenService jwtTokenService,
-    IRefreshTokenService refreshTokenService,
+    ISesionService sesionService,
     IGoogleTokenValidator googleValidator,
     BovedaWMSDbContext db) : IAuthService
 {
     /// <summary>
-    /// Bootstrap (decisión del responsable): el primer usuario del sistema
-    /// se crea como Administrador, por correo o por Google. Después, el
-    /// registro se cierra y rigen las reglas normales de la spec-001.
+    /// Bootstrap (R-13): el primer usuario del sistema se crea como
+    /// Administrador, por correo o por Google. Nace SIN empresa; la registra
+    /// en el onboarding antes de entrar al dashboard (ADR-0006). Después del
+    /// bootstrap, el registro se cierra.
     /// </summary>
     public async Task<AuthResultado> RegistrarPrimerUsuarioAsync(
         RegistrarPrimerUsuarioRequest request, CancellationToken ct = default)
@@ -30,7 +29,7 @@ public class AuthService(
             UserName = request.Email,
             Email = request.Email,
             NombreCompleto = request.NombreCompleto,
-            EmpresaId = await EmpresaPrincipalIdAsync(ct),
+            EmpresaId = null,
             Activo = true,
         };
 
@@ -46,6 +45,7 @@ public class AuthService(
         await userManager.AddToRoleAsync(user, Roles.Administrador);
         return await EmitirSesionNuevaAsync(user, ct);
     }
+
     public async Task<AuthResultado> LoginPasswordAsync(LoginRequest request, CancellationToken ct = default)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
@@ -73,7 +73,7 @@ public class AuthService(
                 Email = googleUser.Email,
                 NombreCompleto = googleUser.Nombre
                     ?? googleUser.Email.Split('@')[0],
-                EmpresaId = await EmpresaPrincipalIdAsync(ct),
+                EmpresaId = null,
                 Activo = true,
             };
 
@@ -107,28 +107,6 @@ public class AuthService(
         return await EmitirSesionNuevaAsync(user, ct);
     }
 
-    public async Task<AuthResultado> RefreshAsync(string refreshTokenRaw, CancellationToken ct = default)
-    {
-        var rotacion = await refreshTokenService.RotarAsync(refreshTokenRaw, ct);
-
-        var user = await userManager.FindByIdAsync(rotacion.NuevaSesion.UsuarioId.ToString())
-            ?? throw AuthException.SesionInvalida();
-        if (!user.Activo)
-        {
-            await refreshTokenService.RevocarTodosAsync(user.Id, ct);
-            throw AuthException.CuentaDeshabilitada();
-        }
-
-        var dto = await MapDtoAsync(user);
-        var (accessToken, expiresAt) = jwtTokenService.CrearAccessToken(dto);
-        return new AuthResultado(
-            accessToken, expiresAt, dto,
-            rotacion.RawNuevo, rotacion.NuevaSesion.ExpiraEn);
-    }
-
-    public Task RevokeAsync(string? refreshTokenRaw, CancellationToken ct = default) =>
-        refreshTokenService.RevocarPorRawAsync(refreshTokenRaw, ct);
-
     public async Task<UsuarioDto> GetMeAsync(Guid usuarioId, CancellationToken ct = default)
     {
         var user = await userManager.FindByIdAsync(usuarioId.ToString())
@@ -142,24 +120,11 @@ public class AuthService(
         if (!user.Activo) throw AuthException.CuentaDeshabilitada();
 
         var dto = await MapDtoAsync(user);
-        var (accessToken, expiresAt) = jwtTokenService.CrearAccessToken(dto);
-        var (sesion, raw) = await refreshTokenService.CrearAsync(user.Id, user.EmpresaId, ct);
-        return new AuthResultado(accessToken, expiresAt, dto, raw, sesion.ExpiraEn);
+        var sesion = await sesionService.CrearAsync(dto, ct);
+        return new AuthResultado(sesion.Token, sesion.ExpiraEn, dto, sesion.SesionId);
     }
 
     private Task<bool> HayUsuariosAsync(CancellationToken ct) => db.Users.AnyAsync(ct);
-
-    private async Task<Guid> EmpresaPrincipalIdAsync(CancellationToken ct)
-    {
-        var empresaId = await db.Set<Empresa>()
-            .Where(e => e.Activo)
-            .OrderBy(e => e.CreadoEn)
-            .Select(e => e.Id)
-            .FirstOrDefaultAsync(ct);
-        return empresaId != Guid.Empty
-            ? empresaId
-            : throw new AuthException("EMPRESA_NO_CONFIGURADA", "No existe una empresa activa para registrar el primer usuario.", 500);
-    }
 
     private async Task<UsuarioDto> MapDtoAsync(UsuarioApp user)
     {
@@ -169,6 +134,7 @@ public class AuthService(
             user.NombreCompleto,
             user.Email ?? user.UserName ?? string.Empty,
             user.EmpresaId,
+            user.EmpresaId is null,
             roles.ToList(),
             user.Activo);
     }

@@ -10,6 +10,8 @@ namespace BovedaWMS.Application.Almacen;
 public interface IAlmacenService
 {
     Task<EmpresaDto> ObtenerEmpresaActualAsync(Guid empresaId, CancellationToken ct = default);
+    Task<EmpresaDto> ConfigurarSesionAsync(
+        Guid empresaId, ConfigurarSesionRequest request, CancellationToken ct = default);
     Task<EstructuraDto> ObtenerEstructuraAsync(Guid empresaId, CancellationToken ct = default);
 
     Task<PagedResult<AlmacenDto>> ListarAlmacenesAsync(
@@ -25,6 +27,30 @@ public interface IAlmacenService
     Task<IReadOnlyList<UbicacionDto>> ListarUbicacionesAsync(Guid zonaId, Guid empresaId, CancellationToken ct = default);
     Task<UbicacionDto> CrearUbicacionAsync(Guid zonaId, CrearUbicacionRequest request, Guid empresaId, CancellationToken ct = default);
     Task<UbicacionDto> EditarUbicacionAsync(Guid ubicacionId, EditarUbicacionRequest request, Guid empresaId, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Taxonomía lógica de zonas y puntos de la empresa (enmienda spec-002
+/// 2026-12-22, docs/architecture/taxonomia.md). Acotada a la empresa (R-12).
+/// </summary>
+public interface ITaxonomiaService
+{
+    Task<TaxonomiaDto> ObtenerTaxonomiaAsync(Guid empresaId, CancellationToken ct = default);
+
+    Task<TaxonomiaZonaDto> CrearZonaAsync(
+        CrearTaxonomiaZonaRequest request, Guid empresaId, CancellationToken ct = default);
+    Task<TaxonomiaZonaDto> EditarZonaAsync(
+        Guid zonaId, EditarTaxonomiaZonaRequest request, Guid empresaId, CancellationToken ct = default);
+
+    Task<TaxonomiaPuntoDto> CrearPuntoAsync(
+        CrearTaxonomiaPuntoRequest request, Guid empresaId, CancellationToken ct = default);
+    Task<TaxonomiaPuntoDto> EditarPuntoAsync(
+        Guid puntoId, EditarTaxonomiaPuntoRequest request, Guid empresaId, CancellationToken ct = default);
+
+    Task AsignarPuntoAZonaAsync(
+        Guid zonaId, Guid puntoId, Guid empresaId, CancellationToken ct = default);
+    Task QuitarPuntoDeZonaAsync(
+        Guid zonaId, Guid puntoId, Guid empresaId, CancellationToken ct = default);
 }
 
 /// <summary>

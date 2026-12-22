@@ -1,8 +1,10 @@
 using BovedaWMS.Domain.Almacen;
+using BovedaWMS.Domain.Catalogo;
 using BovedaWMS.Domain.Identidad;
+using BovedaWMS.Domain.Pedidos;
+using BovedaWMS.Domain.Trazabilidad;
 using AlmacenEntidad = BovedaWMS.Domain.Almacen.Almacen;
 using Microsoft.AspNetCore.Identity;
-using RolesDelDominio = BovedaWMS.Domain.Identidad.Roles;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,12 +19,28 @@ namespace BovedaWMS.Infrastructure.Persistencia;
 public class BovedaWMSDbContext(DbContextOptions<BovedaWMSDbContext> options)
     : IdentityDbContext<UsuarioApp, IdentityRole<Guid>, Guid>(options)
 {
-    public DbSet<SesionRefresco> SesionesRefresco => Set<SesionRefresco>();
+    public DbSet<SesionUsuario> SesionesUsuario => Set<SesionUsuario>();
+    public DbSet<SesionToken> SesionesToken => Set<SesionToken>();
 
     // Módulo Almacén (spec-002): Empresa ya se configuraba en spec-001.
     public DbSet<AlmacenEntidad> Almacenes => Set<AlmacenEntidad>();
     public DbSet<Zona> Zonas => Set<Zona>();
     public DbSet<Ubicacion> Ubicaciones => Set<Ubicacion>();
+    public DbSet<TaxonomiaZona> TaxonomiaZonas => Set<TaxonomiaZona>();
+    public DbSet<TaxonomiaPunto> TaxonomiaPuntos => Set<TaxonomiaPunto>();
+    public DbSet<TaxonomiaZonaPunto> TaxonomiaZonaPuntos => Set<TaxonomiaZonaPunto>();
+
+    // Módulo Catálogo (spec-003) + unidades de medida (ADR-0009).
+    public DbSet<Producto> Productos => Set<Producto>();
+    public DbSet<Lote> Lotes => Set<Lote>();
+    public DbSet<UnidadMedida> UnidadesMedida => Set<UnidadMedida>();
+    public DbSet<EmpresaUnidadMedida> EmpresasUnidadesMedida => Set<EmpresaUnidadMedida>();
+
+    // Módulos Pedidos y Trazabilidad (spec-004).
+    public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<Pedido> Pedidos => Set<Pedido>();
+    public DbSet<PedidoLinea> PedidoLineas => Set<PedidoLinea>();
+    public DbSet<EventoTrazabilidad> EventosTrazabilidad => Set<EventoTrazabilidad>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,21 +55,9 @@ public class BovedaWMSDbContext(DbContextOptions<BovedaWMSDbContext> options)
         modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("usuario_logins");
         modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("usuario_tokens");
 
-        // Roles del sistema (usuarios-y-roles.md), sembrados por la migración.
-        modelBuilder.Entity<IdentityRole<Guid>>().HasData(
-            CrearRol("22222222-2222-2222-2222-222222222201", RolesDelDominio.Administrador),
-            CrearRol("22222222-2222-2222-2222-222222222202", RolesDelDominio.Supervisor),
-            CrearRol("22222222-2222-2222-2222-222222222203", RolesDelDominio.Operario),
-            CrearRol("22222222-2222-2222-2222-222222222204", RolesDelDominio.Cliente),
-            CrearRol("22222222-2222-2222-2222-222222222205", RolesDelDominio.Transportista));
+        // Los roles NO se siembran por migración ni con ids fijos: RolSeeder
+        // los garantiza al arranque por nombre, con UUID generados (ADR-0006).
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BovedaWMSDbContext).Assembly);
     }
-
-    private static IdentityRole<Guid> CrearRol(string id, string nombre) => new(nombre)
-    {
-        Id = Guid.Parse(id),
-        NormalizedName = nombre.ToUpperInvariant(),
-        ConcurrencyStamp = Guid.Parse(id).ToString(),
-    };
 }
