@@ -1,5 +1,60 @@
 import { apiFetch } from '../../lib/api.ts'
 
+export interface EventoTrazabilidad {
+  id: string
+  pedidoId: string
+  estadoAnterior: string | null
+  estadoNuevo: string
+  usuarioId: string
+  actorRol: string
+  nota: string | null
+  creadoEn: string
+}
+
+export interface PagedEventos {
+  items: EventoTrazabilidad[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface Incidencia {
+  id: string
+  pedidoId: string
+  tipo: string
+  descripcion: string
+  estado: string
+  resolucion: string | null
+  creadaPorId: string
+  creadoEn: string
+  resueltoPorId: string | null
+  resueltoEn: string | null
+  cerradoPorId: string | null
+  cerradoEn: string | null
+}
+
+export interface PagedIncidencias {
+  items: Incidencia[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface TransicionPedidoRequest {
+  estadoNuevo: string
+  nota?: string
+  motivo?: string
+}
+
+export interface CrearIncidenciaRequest {
+  tipo: string
+  descripcion: string
+}
+
+export interface ResolverIncidenciaRequest {
+  resolucion: string
+}
+
 export interface Cliente {
   id: string
   empresaId: string
@@ -160,5 +215,61 @@ export function editarPedido(id: string, datos: DatosPedido): Promise<Pedido> {
   return apiFetch<Pedido>(`/api/v1/pedidos/${id}`, {
     method: 'PUT',
     body: JSON.stringify(datos),
+  })
+}
+
+export function transicionarPedido(
+  pedidoId: string,
+  datos: TransicionPedidoRequest,
+): Promise<Pedido> {
+  return apiFetch<Pedido>(`/api/v1/pedidos/${pedidoId}/transiciones`, {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  })
+}
+
+export function obtenerEventosPedido(
+  pedidoId: string,
+  page = 1,
+  pageSize = 50,
+): Promise<PagedEventos> {
+  return apiFetch<PagedEventos>(
+    `/api/v1/pedidos/${pedidoId}/eventos?page=${page}&pageSize=${pageSize}`,
+  )
+}
+
+export function listarIncidenciasPedido(
+  pedidoId: string,
+  page = 1,
+  pageSize = 50,
+): Promise<PagedIncidencias> {
+  return apiFetch<PagedIncidencias>(
+    `/api/v1/pedidos/${pedidoId}/incidencias?page=${page}&pageSize=${pageSize}`,
+  )
+}
+
+export function crearIncidencia(
+  pedidoId: string,
+  datos: CrearIncidenciaRequest,
+): Promise<Incidencia> {
+  return apiFetch<Incidencia>(`/api/v1/pedidos/${pedidoId}/incidencias`, {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  })
+}
+
+export function resolverIncidencia(
+  incidenciaId: string,
+  datos: ResolverIncidenciaRequest,
+): Promise<Incidencia> {
+  return apiFetch<Incidencia>(`/api/v1/incidencias/${incidenciaId}/resolver`, {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  })
+}
+
+export function cerrarIncidencia(incidenciaId: string): Promise<Incidencia> {
+  return apiFetch<Incidencia>(`/api/v1/incidencias/${incidenciaId}/cerrar`, {
+    method: 'POST',
   })
 }

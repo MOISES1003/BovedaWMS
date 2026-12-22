@@ -101,6 +101,16 @@ public class PedidosController(IPedidosService pedidosService, ITrazabilidadServ
         return Ok(await pedidosService.ObtenerEventosAsync(id, EmpresaActorId, page, pageSize, ct));
     }
 
+    /// <summary>Lista paginada de incidencias de un pedido.</summary>
+    [HttpGet("{id:guid}/incidencias")]
+    [ProducesResponseType(typeof(PagedResult<IncidenciaDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ListarIncidencias(
+        Guid id, int page = 1, int pageSize = 50, CancellationToken ct = default)
+    {
+        return Ok(await trazabilidadService.ListarIncidenciasAsync(id, EmpresaActorId, page, pageSize, ct));
+    }
+
     /// <summary>Registra una incidencia de un pedido; solo Operario (CA-06).</summary>
     [HttpPost("{id:guid}/incidencias")]
     [Authorize(Roles = Roles.Operario)]

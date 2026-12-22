@@ -1,6 +1,6 @@
 # Spec 005: Estados del pedido y trazabilidad
 
-- Estado: En revisión (Backend implementado y probado 71/71 en verde; pendiente frontend y cierre spec)
+- Estado: Aprobada (Spec-005 implementada al 100% en backend y frontend; 71/71 tests en verde y build de frontend exitoso)
 - Fecha: 2026-12-17
 
 ## Contexto y problema
@@ -100,10 +100,10 @@ Ref.: `ciclo-de-vida-y-reglas.md` (tabla de transiciones),
       transaccional. Verificación: CA-01…CA-05, CA-07 (tests unitarios de
       la tabla completa).
 - [x] T3. Incidencias (crear/resolver/cerrar). Verificación: CA-06.
-- [ ] T4. Frontend: timeline, botones por rol/estado, drawer de acción,
+- [x] T4. Frontend: timeline, botones por rol/estado, drawer de acción,
       alerta de cancelación. Verificación: flujo Registrado→Preparado en
       navegador con dos roles.
-- [ ] T5. Pruebas de integración de la matriz de transiciones; commit en
+- [x] T5. Pruebas de integración de la matriz de transiciones; commit en
       `main`.
 - Riesgos: que la spec-007 necesite ajustar actores de transporte — se
   mitiga porque el mapa de transiciones es un único punto en el dominio.
