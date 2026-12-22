@@ -24,10 +24,12 @@ interfaz, alineado con `docs/architecture/estructura-frontend.md`.
 ## Decisión propuesta
 
 - **React Router** para rutas y guardas por rol.
-- **TanStack Query** para estado del servidor (caché, reintentos, refresh
-  tras 401 coordinado con el cliente HTTP).
-- **HTTP con `fetch` nativo** envuelto en `lib/api.ts` (JWT en memoria,
-  *refresh* automático una vez, errores `ProblemDetails` tipados).
+- **TanStack Query** para estado del servidor (caché y reintentos; no
+  reintenta 401/403).
+- **HTTP con `fetch` nativo** envuelto en `lib/api.ts` (`credentials:
+  'include'`, errores `ProblemDetails` tipados y aviso de expiración/401).
+  Matización 2026-12-20 (ADR-0007): ya no gestiona JWT en memoria ni hace
+  refresh; la sesión viaja en cookie `HttpOnly` y la renueva el backend.
 - **React Hook Form + Zod** solo en formularios con validación relevante.
 - **Tailwind CSS + componentes propios** sobre primitivos Radix (accesibles)
   para los componentes base de `diseno-interfaz.md`.
@@ -35,6 +37,9 @@ interfaz, alineado con `docs/architecture/estructura-frontend.md`.
   acciones destructivas/irreversibles y avisos puntuales), según los
   patrones de `diseno-interfaz.md`; los formularios siguen yendo en
   drawer lateral.
+- **Downshift** (`downshift`, añadido 2026-12-22 por ADR-0008) para el
+  componente propio `SelectAutocomplete` que sustituye a todos los
+  `<select>` nativos y al buscador de productos.
 
 Ninguna dependencia se instala hasta aprobar este ADR y la spec que la
 introduce (normalmente la spec-001 para ruteo/cliente HTTP).

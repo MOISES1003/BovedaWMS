@@ -35,11 +35,19 @@ de la API REST.
 - En el MVP **no hay registro público** ordinario: el Administrador crea
   las cuentas internas. **Excepción de bootstrap** (decisión del responsable,
   2026-12-17): el primer usuario del sistema —por correo o Google— se crea
-  como Administrador de la Empresa Principal; a partir de ahí el registro
-  se cierra. El alta de clientes/transportistas por registro se decidirá en
-  la Fase 2.
+  como Administrador **sin empresa**; la registra en el onboarding posterior
+  al login (ADR-0006). A partir de ahí el registro se cierra. El alta de
+  clientes/transportistas por registro se decidirá en la Fase 2.
 - El reseteo de contraseña por correo queda fuera del MVP (sin sistema de
   notificaciones todavía): lo restablece el Administrador.
+- Matización 2026-12-20 (ADR-0007): el **refresh token rotatorio** descrito
+  arriba queda sustituido por la **sesión deslizante en cookie `HttpOnly`**
+  (`boveda_sesion`), sin endpoint de refresh: el JWT de 1 h se renueva en
+  cada respuesta autenticada contra una sesión en servidor con inactividad
+  configurable por el Administrador. El resto de este ADR (autenticación
+  dual, JWT propio, bootstrap sin empresa, secretos por entorno) sigue
+  vigente. Ver `ADR-0007-sesion-deslizante-sin-refresh.md`.
+
 - Todos los secretos (clave JWT, credenciales Google, cadena Neon) viven en
   variables de entorno, nunca en el repositorio.
 
@@ -47,7 +55,8 @@ de la API REST.
 
 - Positivo: una sola sesión (JWT) para frontend y API; Google reduce fricción
   sin imponerlo; el `empresaId` del token simplifica el aislamiento R-12.
-- Coste: hay que operar dos vías de login y la vinculación de cuentas; el
-  refresh token añade estado en servidor (tabla de sesiones/refresh hashes).
+- Coste: hay que operar dos vías de login y la vinculación de cuentas; la
+  sesión emitida por el backend añade estado en servidor (tablas de sesiones
+  y tokens; ver ADR-0007, que sustituye el refresh token inicial).
 - Pendiente para Fase 2: registro de clientes/transportistas, verificación
   de correo y recuperación de contraseña por email.

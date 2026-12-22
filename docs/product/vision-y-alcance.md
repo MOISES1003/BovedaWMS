@@ -23,7 +23,8 @@ desde su registro hasta la entrega.
 
 ## Objetivos específicos
 
-1. Operar con múltiples almacenes, ubicaciones y lotes desde el MVP.
+1. Operar con múltiples almacenes, zonas / áreas, puntos de almacenaje y
+   lotes desde el MVP.
 2. Que todo cambio de estado de un pedido quede auditado (quién/cuándo).
 3. Dejar el sistema preparado para portales de cliente y transportista,
    notificaciones y operación multi-empresa.
@@ -34,7 +35,7 @@ desde su registro hasta la entrega.
 
 - Autenticación con Google y con correo/contraseña, mediante JWT
   (ver ADR-0002).
-- Productos, almacenes, zonas, ubicaciones y lotes.
+- Productos, almacenes, zonas / áreas, puntos de almacenaje y lotes.
 - Pedidos cargados manualmente, con líneas.
 - Ciclo de estados y trazabilidad completa.
 - Inventario básico por movimientos.
@@ -61,9 +62,9 @@ desde su registro hasta la entrega.
 
 ## Supuestos por defecto adoptados
 
-- Una única empresa inicial («Empresa Principal», nombre editable) con
-  varios almacenes; el modelo ya nace preparado para multi-empresa
-  (ver ADR-0003).
+- Una única empresa inicial registrada por el primer Administrador en el
+  onboarding (sin datos sembrados), con varios almacenes; el modelo ya nace
+  preparado para multi-empresa (ver ADR-0003 y ADR-0006).
 - Un cliente puede ser una persona o una empresa (campo de tipo).
 - Un transportista puede ser una persona o una empresa externa; el vehículo
   es un dato opcional.

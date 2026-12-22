@@ -13,6 +13,10 @@ decisión nueva se aplica sin estar registrada aquí.
 | [ADR-0003](ADR-0003-multi-empresa-multi-almacen.md) | Multi-almacén desde el inicio, preparado para multi-empresa | Aceptado |
 | [ADR-0004](ADR-0004-estructura-proyecto-y-modulos.md) | Estructura de proyectos backend/frontend y módulos | Aceptado |
 | [ADR-0005](ADR-0005-librerias-frontend.md) | Librerías frontend mínimas y componentes propios | Aceptado |
+| [ADR-0006](ADR-0006-identificadores-uuid-y-onboarding-empresa.md) | UUID v7 autogenerados y onboarding de la empresa | Aceptado |
+| [ADR-0007](ADR-0007-sesion-deslizante-sin-refresh.md) | Sesión deslizante en cookie HttpOnly sin refresh token | Aceptado |
+| [ADR-0008](ADR-0008-downshift-selects-autocompletados.md) | Downshift para selects autocompletados | Aceptado |
+| [ADR-0009](ADR-0009-unidades-medida-maestras-y-empresa.md) | Unidades de medida maestras globales y configuración por empresa | Aceptado |
 
 ## Estados posibles
 
@@ -50,9 +54,13 @@ Efectos positivos, negativos y trabajo futuro que implica.
 
 ## Decisiones pendientes
 
-- Aprobación de ADR-0004 y ADR-0005 (requisitos para el primer código,
-  junto con la spec-001 aprobada).
-- Entornos, despliegue y observabilidad (logging, errores).
-- Estrategia de pruebas (detalle inicial en `../development/README.md`).
+Los ADR vigentes y su estado están en el índice superior. Pendiente de
+decidir y registrar (si aplica) más adelante:
+
+- Edición/configuración de la empresa tras el onboarding (spec futura) y
+  gestión multi-empresa activa con SuperAdmin (Fase 3).
+- Entornos (dev/prod), despliegue y observabilidad (logging, errores).
+- Herramientas exactas de formato/lint y estrategia de pruebas detallada
+  (detalle inicial en `../development/README.md`).
 
 Ver el detalle en [`../architecture/README.md`](../architecture/README.md).

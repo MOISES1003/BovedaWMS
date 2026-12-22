@@ -27,7 +27,8 @@ Api ──► Application ──► Domain ◄── Infrastructure
 - `Application` define interfaces (p. ej. `IInventarioService` para otros
   módulos, `IJwtTokenService`) y contiene los servicios por módulo.
 - `Infrastructure` implementa las interfaces: persistencia, Identity,
-  verificación del token de Google, hash de refresh tokens.
+  verificación del token de Google, sesión deslizante (hash del `jti` y
+  control de inactividad, ADR-0007).
 - `Api` solo traduce HTTP ↔ casos de uso: controllers finos, sin lógica.
 - Proyectos por capa (no por módulo) por simplicidad de proyecto personal;
   los módulos viven como **carpetas** simétricas en cada capa:

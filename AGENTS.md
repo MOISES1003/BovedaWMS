@@ -62,6 +62,14 @@ Restricciones del stack:
 10. Toda spec sigue el formato obligatorio de `specs/README.md`
     (contexto y problema, objetivo comprobable, alcance y «no tocar»,
     reglas y contratos, escenarios/criterios, diseño y plan de ejecución).
+11. **Cierre de spec:** al terminar la implementación de una spec, pide al
+    responsable que la revise; solo cuando él lo confirme, actualiza su
+    estado a **Aprobada** (y deja constancia). El agente nunca marca una
+    spec como aprobada por iniciativa propia.
+12. **Cambios sobre algo ya especificado o implementado:** no reescribas la
+    spec en silencio; añade una **enmienda** fechada con el motivo/ADR y
+    actualiza los documentos canónicos en el mismo trabajo (ver
+    `docs/development/README.md`, «Gestión de cambios»).
 
 ## Estructura del repositorio
 
@@ -72,10 +80,44 @@ Restricciones del stack:
 - `docs/development/` — convenciones y flujo de desarrollo.
 - `specs/` — especificaciones de funcionalidades, previas a su implementación.
 
+## Mapa de lectura por tarea
+
+Los agentes nuevos no comparten memoria de conversaciones anteriores: la
+verdad está en el repositorio. Antes de tocar algo, lee lo que aplique:
+
+- **Autenticación, usuarios, roles y sesión:** `docs/product/usuarios-y-roles.md`,
+  `docs/business/ciclo-de-vida-y-reglas.md` (R-02/R-08/R-12/R-13),
+  `specs/spec-001-…`, `specs/spec-009-…`, `docs/architecture/api-rest.md`,
+  `docs/decisions/ADR-0002-…`, `docs/decisions/ADR-0006-…`.
+- **Empresa y onboarding:** `specs/spec-009-empresa-y-onboarding.md`,
+  `docs/architecture/modelo-de-datos.md`, `docs/architecture/api-rest.md`,
+  `docs/architecture/diseno-interfaz.md`, `docs/business/glosario.md`
+  (R-12, R-13, ADR-0003, ADR-0006).
+- **Estructura (almacenes, zonas, ubicaciones):** `specs/spec-002-…`,
+  `docs/architecture/modelo-de-datos.md`, `docs/architecture/api-rest.md`,
+  `docs/architecture/estructura-frontend.md`, ADR-0003, ADR-0006.
+- **Frontend/UI:** `docs/architecture/diseno-interfaz.md`,
+  `docs/architecture/estructura-frontend.md`, ADR-0005 y la skill
+  `frontend-design`.
+- **Decisiones y arquitectura:** `docs/architecture/README.md`,
+  `docs/decisions/README.md` (índice de ADR y estados).
+- **Flujo, pruebas y cambios:** `docs/development/README.md`,
+  `specs/README.md`.
+
 ## Flujo de trabajo (SDD)
 
-1. Redactar o actualizar la spec en `specs/`.
-2. Revisar la spec y, si aplica, registrar la decisión como ADR.
+1. Redactar o actualizar la spec en `specs/` y, si aplica, registrar la
+   decisión como ADR en `docs/decisions/`.
+2. El responsable revisa y aprueba la spec. Una spec en estado «En
+   revisión» no se implementa sin que el responsable autorice expresamente
+   implementarla y revisarla al final.
 3. Implementar solo lo que la spec define.
-4. Verificar contra los criterios de aceptación de la spec.
-5. Actualizar la documentación afectada (`docs/business/`, `docs/architecture/`).
+4. Verificar contra los criterios de aceptación de la spec y marcar el plan
+   de ejecución.
+5. Actualizar la documentación afectada (`docs/business/`,
+   `docs/architecture/`, `docs/development/`).
+6. **Cierre:** pedir al responsable que revise la spec terminada; cuando
+   confirme, actualizar su estado a **Aprobada**.
+7. **Si el cambio surge después:** registrar ADR nuevo o enmienda fechada de
+   la spec afectada, actualizar los docs canónicos en el mismo trabajo y no
+   reescribir el historial.

@@ -44,8 +44,10 @@ de Inventario, y el saldo resultante es exactamente la suma de movimientos
 
 - R-06: el stock solo cambia por movimientos; todo movimiento lleva
   motivo, usuario y fecha, y es append-only.
-- R-07: la clave de saldo es producto + almacén + ubicación + lote
-  (ubicación siempre presente; existe `GENERAL` por almacén, spec-002).
+- R-07: la clave de saldo es producto + almacén + punto de almacenaje
+  (tabla `ubicaciones`) + lote. El punto de almacenaje siempre está
+  presente y lo crea el Administrador en su catálogo (spec-002, sin
+  siembra `GENERAL`).
 - Salida/ajuste que dejaría saldo < 0 → 409 `STOCK_INSUFICIENTE` con el
   saldo actual en el detalle (nunca dejar negativo).
 - Contratos: `GET /api/v1/inventario` (filtros), `GET /api/v1/inventario/movimientos`,
@@ -57,8 +59,8 @@ de Inventario, y el saldo resultante es exactamente la suma de movimientos
 ## Escenarios / criterios de aceptación
 
 - CA-01: Dado un producto sin saldo, cuando el Operario registra una
-  entrada de 10 en `GENERAL`, entonces la existencia muestra 10 y el
-  movimiento queda en el historial con su usuario.
+  entrada de 10 en un punto de almacenaje activo, entonces la existencia
+  muestra 10 y el movimiento queda en el historial con su usuario.
 - CA-02: Dado saldo 10, cuando registra una salida de 4 ligada a un
   pedido, entonces el saldo queda 6 y el movimiento referencia el pedido.
 - CA-03: Dado saldo 6, cuando intenta una salida de 7, entonces recibe
@@ -81,8 +83,12 @@ Ref.: `modulos.md` (§4), `modelo-de-datos.md` (Inventario),
   (modelo-de-datos.md).
 - Frontend: tabla de existencias filtrable; «Registrar movimiento» abre
   **drawer lateral** con tipo segmentado, buscador de producto (spec-003),
-  selects encadenados almacén → zona → ubicación → lote. Guardar muestra
-  el nuevo saldo (toast), sin recargar la pantalla.
+  selects encadenados almacén → zona / área → punto de almacenaje → lote
+  (solo activos, seleccionados del catálogo de la empresa; no se escribe
+  a mano). Si el almacén no tiene zonas / áreas o puntos de almacenaje
+  activos, muestra un aviso con acceso a la pantalla Almacenes para
+  crearlos y no permite guardar. Guardar muestra el nuevo saldo (toast),
+  sin recargar la pantalla.
 - El detalle del pedido (spec-005) enlaza a los movimientos de ese pedido.
 
 ## Plan de ejecución

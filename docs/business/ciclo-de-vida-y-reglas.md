@@ -43,15 +43,21 @@ cada funcionalidad.
 - **R-03 Un almacén de origen.** Cada pedido pertenece a una empresa y sale
   de un único almacén de origen.
 - **R-04 Líneas mínimas.** Un pedido tiene al menos una línea; cada línea
-  indica producto y cantidad mayor que cero.
+  indica un producto activo y una cantidad que cumple la configuración de
+  la unidad de medida del producto en la empresa: cantidad ≥ cantidad
+  mínima, múltiplo del incremento y con como máximo los decimales
+  configurados (las unidades enteras no admiten decimales), además de
+  mayor que cero. Al agrupar líneas repetidas se valida cada línea y el
+  total resultante (ADR-0009, enmienda 2026-12-22 de spec-004).
 - **R-05 Carga manual (MVP).** Los pedidos se cargan manualmente en Fase 1.
   La importación (CSV/Excel) llega en Fase 3.
 - **R-06 Inventario solo por movimientos.** El stock solo cambia mediante
   movimientos de inventario (entrada, salida, ajuste) con motivo, usuario
   y fecha.
-- **R-07 Stock por ubicación y lote.** Las existencias se controlan por
-  producto + almacén + ubicación + lote. El lote es opcional (con código y
-  caducidad opcionales).
+- **R-07 Stock por punto de almacenaje y lote.** Las existencias se
+  controlan por producto + almacén + punto de almacenaje (tabla
+  `ubicaciones`) + lote. El lote es opcional (con código y caducidad
+  opcionales).
 - **R-08 Visibilidad por rol.** El Cliente solo ve sus pedidos; el
   Transportista, solo los asignados; el personal interno, los de su empresa
   (ver `docs/product/usuarios-y-roles.md`).
@@ -67,5 +73,7 @@ cada funcionalidad.
   empresa; toda operación se acota a la empresa del usuario (ADR-0003).
 - **R-13 Primer usuario administrador.** Si no existe ningún usuario, la
   primera cuenta creada —por correo/contraseña o por Google— nace como
-  Administrador de la Empresa Principal. Después, no hay registro público:
-  las cuentas las crea el Administrador (ADR-0002).
+  Administrador **sin empresa**; antes de entrar al panel registra su empresa
+  en el onboarding (RUC de 11 dígitos, dirección y razón social; ADR-0006).
+  Después, no hay registro público: las cuentas las crea el Administrador
+  (ADR-0002) y heredan su empresa.

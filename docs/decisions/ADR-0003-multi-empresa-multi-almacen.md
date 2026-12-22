@@ -16,8 +16,9 @@ de aislamiento ahora evita una migración dolorosa después.
    la empresa más tarde. Simple hoy; costoso mañana (empresa en todas las
    tablas y consultas).
 2. **Empresa como raíz desde el inicio, con una sola empresa activa:**
-   todas las entidades operativas pertenecen a una empresa; hoy se crea una
-   («Empresa Principal») y el resto del sistema no lo nota.
+   todas las entidades operativas pertenecen a una empresa; el primer
+   Administrador la registra en el onboarding (ADR-0006), sin datos
+   sembrados, y el resto del sistema no lo nota.
 
 ## Decisión
 
@@ -26,10 +27,12 @@ de aislamiento ahora evita una migración dolorosa después.
   transportistas, almacenes; cada pedido lleva empresa **y** almacén de
   origen (R-03).
 - La operación es **multi-almacén desde el MVP**: inventario por almacén,
-  zonas y ubicaciones por almacén.
+  zonas / áreas y puntos de almacenaje (tabla `ubicaciones`) por almacén.
+  Cada almacén es una sede física con dirección propia.
 - Toda query de aplicación filtra por la empresa del usuario (claim
   `empresaId` del JWT, ADR-0002) — *fail closed*: sin empresa resuelta, no
-  hay datos (R-12).
+  hay datos (R-12). Una cuenta sin empresa recibe `403 EMPRESA_PENDIENTE`
+  hasta completar el onboarding (ADR-0006).
 - En el MVP solo estará activa la empresa inicial; el rol de plataforma
   (SuperAdmin) y la gestión de varias empresas llegan en Fase 3.
 - Una única base PostgreSQL (Neon) con aislamiento lógico por empresa; sin

@@ -11,20 +11,24 @@ red ni servicios externos entre ellos.
 ### 1. Identidad (Fase 1)
 
 - **Responsabilidad:** cuentas de usuario, roles, autenticación (Google +
-  correo/contraseña), JWT y refresh tokens, administración de usuarios.
-- **Entidades:** Usuario, Rol, SesiónRefresco (ver modelo-de-datos.md).
-- **Casos de uso:** login, refresh, logout, alta/deshabilitación de usuarios,
-  asignación de rol y empresa, restablecer contraseña (spec-001).
+  correo/contraseña), sesión deslizante en cookie `HttpOnly` y administración
+  de usuarios.
+- **Entidades:** Usuario, Rol, SesionUsuario, SesionToken (ver
+  modelo-de-datos.md).
+- **Casos de uso:** login, logout/logout-all, rotación deslizante del JWT e
+  inactividad, alta/deshabilitación de usuarios, asignación de rol y empresa,
+  restablecer contraseña (spec-001, ADR-0007).
 - **Publica:** — (su salida es la identidad de quien actúa en el resto).
 - **Depende de:** ningún módulo de negocio.
 
 ### 2. Almacén (Fase 1)
 
 - **Responsabilidad:** estructura física y organizativa: empresas,
-  almacenes, zonas y ubicaciones.
+  almacenes (sedes con dirección propia), zonas / áreas y puntos de
+  almacenaje (tabla `ubicaciones`). Sin siembra automática.
 - **Entidades:** Empresa, Almacén, Zona, Ubicación.
-- **Casos de uso:** CRUD de almacenes/zonas/ubicaciones, árbol físico por
-  empresa.
+- **Casos de uso:** CRUD de almacenes/zonas/puntos de almacenaje, árbol
+  físico por empresa.
 - **Depende de:** Identidad (actor). Es raíz de aislamiento (ADR-0003).
 
 ### 3. Catálogo (Fase 1)
@@ -36,8 +40,9 @@ red ni servicios externos entre ellos.
 
 ### 4. Inventario (Fase 1)
 
-- **Responsabilidad:** existencias por producto/almacén/ubicación/lote y
-  movimientos (entrada, salida, ajuste) — reglas R-06 y R-07.
+- **Responsabilidad:** existencias por producto/almacén/punto de
+  almacenaje/lote y movimientos (entrada, salida, ajuste) — reglas R-06 y
+  R-07.
 - **Entidades:** Inventario, MovimientoInventario.
 - **Casos de uso:** registrar movimientos, consultar stock, ajustes con
   motivo.

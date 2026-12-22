@@ -35,6 +35,11 @@ rápida**, con el mínimo de pasos por tarea.
 - **Pocos pasos:** buscar/el elegir con selects autocompletados desde la
   API, valores por defecto sensatos y guardado directo; confirmar solo
   cuando hay riesgo real.
+- **Selects autocompletados (ADR-0008):** todos los selects de la
+  aplicación —formularios, filtros y listas cortas, incluidos rol y
+  almacén— usan `SelectAutocomplete` (Downshift): se escribe para filtrar,
+  se elige con teclado o clic y se limpia cuando el campo lo admite. No se
+  usan `<select>` nativos.
 
 ## Lenguaje visual (propuesta, pendiente de tu validación al leer)
 
@@ -68,6 +73,7 @@ rápida**, con el mínimo de pasos por tarea.
 | Pantalla | Patrón | Notas |
 | --- | --- | --- |
 | Login | Centrada | Correo/contraseña + botón «Continuar con Google» (spec-001) |
+| Onboarding de empresa | Formulario centrado | Administrador del bootstrap sin empresa: razón social, RUC (11 dígitos), dirección y contacto opcional, y selección obligatoria de unidades de medida con su configuración inicial (valores recomendados editables); un solo paso antes del shell (ADR-0006, ADR-0009) |
 | Sin permisos / 404 | Mensaje claro | No filtrar existencia de recursos de otra empresa |
 
 ### Fase 1 — interno (Administrador / Supervisor / Operario)
@@ -76,13 +82,16 @@ rápida**, con el mínimo de pasos por tarea.
 | --- | --- | --- |
 | Panel (dashboard) | Tarjetas con conteos por estado + últimos pedidos | Todos |
 | Pedidos: lista | Tabla filtrable (estado, almacén, cliente, búsqueda) | Todos; Operario limitado |
-| Pedidos: alta manual | Formulario con líneas dinámicas (producto + cantidad) | Supervisor/Admin |
+| Pedidos: alta manual | Formulario con fechas sin hora y editor de líneas: producto + cantidad + «Agregar» (el producto agregado desaparece del selector); cada línea muestra unidad visible, cantidad con `−` / `+` por incremento respetando el mínimo y «Quitar» | Supervisor/Admin |
 | Pedidos: detalle | Cabecera con estado, líneas, dirección, **timeline de eventos** y acciones de transición según rol | Todos según R-09 |
-| Inventario: existencias | Tabla por producto/almacén/ubicación/lote + filtros | Todos (lectura) |
+| Inventario: existencias | Tabla por producto/almacén/punto de almacenaje/lote + filtros | Todos (lectura) |
 | Inventario: movimientos | Tabla append-only + botón «Registrar movimiento» (drawer con motivo) | Operario/Admin |
-| Almacenes | Árbol empresa → almacén → zona → ubicación | Admin (edición) |
-| Productos y lotes | Tabla de productos; detalle con sus lotes | Admin (edición) |
+| Almacenes | Árbol empresa → almacén → zona / área → punto de almacenaje; dirección del almacén obligatoria y propia; zonas y puntos se eligen desde la taxonomía (sin texto libre) | Admin (edición) |
+| Productos y lotes | Tabla filtrable de productos; alta/edición y lotes del producto en drawer lateral; desactivar con alerta SweetAlert | Admin (edición); Supervisor/Operario (lectura) |
 | Usuarios | Tabla + alta/edición de rol y empresa, deshabilitar, restablecer contraseña | Solo Administrador |
+| Configuración de sesión | Formulario: minutos de inactividad (5–1440) que cierran la sesión de la empresa (ADR-0007) | Solo Administrador |
+| Taxonomía | Árbol empresa → zonas de taxonomía → puntos asignados; alta/edición en drawer lateral; asignar/quitar puntos y baja lógica con SweetAlert | Administrador (edición); Supervisor/Operario (lectura) |
+| Unidades de medida | Tabla del catálogo maestro con la configuración de la empresa (decimales, cantidad mínima, incremento, activo); añadir/ajustar en drawer y desactivar/reactivar con SweetAlert | Administrador (edición); Supervisor/Operario (lectura) |
 
 ### Fase 2 — portales
 
@@ -96,5 +105,7 @@ rápida**, con el mínimo de pasos por tarea.
 
 - Alta manual de pedido (spec-004) y cambio de estado con timeline
   (spec-005): son las dos pantallas que más se usan; su detalle se dibuja
-  en la spec, no aquí.
-- Login (spec-001): estados de carga/error y retorno tras refresh (401).
+  en la spec, no aquí. El alta usa fecha sin hora y editor de líneas con
+  unidad visible, `−` / `+` y exclusión de productos ya agregados.
+- Login (spec-001): estados de carga/error y retorno al login cuando la
+  sesión deslizante caduca por inactividad (401 `SESION_EXPIRADA`).
