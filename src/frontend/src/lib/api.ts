@@ -1,5 +1,4 @@
 import { apiBaseUrl } from './env.ts'
-import { tokenStore } from './tokenStore.ts'
 
 export interface ApiProblem {
   title?: string
@@ -21,62 +20,15 @@ export class ApiError extends Error {
   }
 }
 
-const AUTH_PATHS = ['/api/v1/auth/login', '/api/v1/auth/google', '/api/v1/auth/refresh']
+/** Cabecera con el instante en que caduca la sesión si no hay más actividad. */
+export const CABECERA_EXPIRACION = 'X-Sesion-Expira-En'
 
-/** Margen para renovar proactivamente: si al token le quedan ≤2 min, se renueva antes de consultar. */
-const MARGEN_RENOVACION_MS = 2 * 60 * 1000
+/** Endpoints de entrada: no tienen sesión previa y su 401 es credencial inválida. */
+const AUTH_ANONIMAS = ['/api/v1/auth/login', '/api/v1/auth/google', '/api/v1/auth/register']
 
-interface RefreshResponse {
-  accessToken: string
-  [key: string]: unknown
-}
-
-// --- Refresh single-flight -------------------------------------------------
-// Todas las renovaciones concurrentes comparten UNA promesa: el backend rota
-// la cookie en cada refresh, así que dos refresh en paralelo con la misma
-// cookie hacen que el segundo parezca reúso y revoque la cadena (spec-001 CA-04).
-let refreshEnCurso: Promise<RefreshResponse | null> | null = null
-
-function ejecutarRefresh(): Promise<RefreshResponse | null> {
-  refreshEnCurso ??= (async () => {
-    try {
-      const response = await fetch(`${apiBaseUrl}/api/v1/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-      if (!response.ok) return null
-      return (await response.json()) as RefreshResponse
-    } catch {
-      return null
-    } finally {
-      refreshEnCurso = null
-    }
-  })()
-  return refreshEnCurso
-}
-
-/**
- * Renueva la sesión con la cookie HttpOnly (bootstrap al cargar y renovaciones).
- * Segura ante montajes dobles (StrictMode): las llamadas concurrentes comparten
- * la misma petición. Devuelve la respuesta completa o null si no hay sesión.
- */
-export async function renovarSesion<T>(): Promise<T | null> {
-  const data = await ejecutarRefresh()
-  if (!data) return null
-  tokenStore.set(data.accessToken)
-  return data as T
-}
-
-async function tryRefresh(): Promise<boolean> {
-  const data = await ejecutarRefresh()
-  if (!data) return false
-  tokenStore.set(data.accessToken)
-  return true
-}
-
-// --- Sesión expirada --------------------------------------------------------
-// api.ts no conoce React: AuthProvider registra quién limpia la sesión
-// (usuario -> null -> RequireRole redirige a /login).
+// La sesión vive en una cookie HttpOnly (ADR-0007): el frontend no guarda ni
+// lee ningún token. Solo se le avisa del instante de expiración (cabecera en
+// cada respuesta autenticada) y de un 401 para limpiar el usuario.
 type ManejadorSesionExpirada = () => void
 let manejadorSesionExpirada: ManejadorSesionExpirada | null = null
 
@@ -84,24 +36,11 @@ export function registrarManejadorSesionExpirada(handler: ManejadorSesionExpirad
   manejadorSesionExpirada = handler
 }
 
-function notificarSesionExpirada() {
-  tokenStore.clear()
-  manejadorSesionExpirada?.()
-}
+type ManejadorExpiracion = (expiraEn: string) => void
+let manejadorExpiracion: ManejadorExpiracion | null = null
 
-/** ¿Al token (JWT) le quedan ≤2 min de vida? Lee `exp` sin verificar la firma (solo en cliente). */
-function tokenPorCaducar(token: string | null): boolean {
-  if (!token) return false
-  try {
-    const payload = token.split('.')[1]
-    if (!payload) return false
-    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
-    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
-    const claims = JSON.parse(atob(padded)) as { exp?: unknown }
-    return typeof claims.exp === 'number' && claims.exp * 1000 - Date.now() <= MARGEN_RENOVACION_MS
-  } catch {
-    return false
-  }
+export function registrarManejadorExpiracion(handler: ManejadorExpiracion) {
+  manejadorExpiracion = handler
 }
 
 async function parseProblem(response: Response): Promise<ApiProblem | undefined> {
@@ -112,19 +51,15 @@ async function parseProblem(response: Response): Promise<ApiProblem | undefined>
   }
 }
 
-async function request<T>(path: string, init: RequestInit | undefined, isRetry: boolean): Promise<T> {
-  const esAuth = AUTH_PATHS.includes(path)
-
-  // Renovación proactiva (spec-001 corregida 2026-12-18): si el token está por
-  // caducar, se renueva ANTES de consultar — la consulta ni pasa por un 401.
-  if (!esAuth && tokenPorCaducar(tokenStore.get())) {
-    await tryRefresh()
-  }
-
+/**
+ * Cliente HTTP de la app: la cookie HttpOnly viaja con `credentials: include`.
+ * El backend renueva la sesión en cada respuesta autenticada; aquí solo se
+ * propaga la nueva fecha de expiración y se reacciona a un 401.
+ */
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const esAnonima = AUTH_ANONIMAS.includes(path)
   const headers = new Headers(init?.headers)
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  const token = tokenStore.get()
-  if (token) headers.set('Authorization', `Bearer ${token}`)
 
   const response = await fetch(`${apiBaseUrl}${path}`, {
     credentials: 'include',
@@ -132,22 +67,14 @@ async function request<T>(path: string, init: RequestInit | undefined, isRetry: 
     headers,
   })
 
-  if (response.status === 401 && !esAuth) {
-    // Ante 401 (token caducado): un solo refresh compartido + reintento.
-    if (!isRetry && (await tryRefresh())) {
-      return request<T>(path, init, true)
-    }
-    // El refresh no pudo renovar: la sesión está muerta. Limpiarla y salir al login
-    // en vez de dejar la UI «logueada» con un token inservible.
-    notificarSesionExpirada()
+  const expiraEn = response.headers.get(CABECERA_EXPIRACION)
+  if (expiraEn) manejadorExpiracion?.(expiraEn)
+
+  if (response.status === 401 && !esAnonima) {
+    manejadorSesionExpirada?.()
   }
 
   if (!response.ok) throw new ApiError(response.status, await parseProblem(response))
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
-}
-
-/** Cliente HTTP de la app: JWT en memoria + refresh automático una vez ante 401. */
-export function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  return request<T>(path, init, false)
 }

@@ -3,29 +3,47 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 
 import {
   apiFetch,
+  registrarManejadorExpiracion,
   registrarManejadorSesionExpirada,
-  renovarSesion,
 } from '../lib/api.ts'
-import { tokenStore } from '../lib/tokenStore.ts'
 
 export interface UsuarioAutenticado {
   id: string
   nombreCompleto: string
   email: string
-  empresaId: string
+  /** `null` mientras el Administrador no ha registrado su empresa (ADR-0006). */
+  empresaId: string | null
+  empresaPendiente: boolean
   roles: string[]
   activo: boolean
 }
 
-interface AuthResponse {
-  accessToken: string
-  expiresAt: string
+export interface UnidadMedidaOnboarding {
+  unidadMedidaId: string
+  decimales: number
+  cantidadMinima: number
+  incremento: number
+}
+
+export interface DatosEmpresa {
+  nombre: string
+  ruc: string
+  direccion: string
+  telefono: string | null
+  email: string | null
+  unidadesMedida: UnidadMedidaOnboarding[]
+}
+
+interface SesionResponse {
+  expiraEn: string
   usuario: UsuarioAutenticado
 }
 
@@ -35,95 +53,189 @@ interface AuthContextValue {
   registerPrimerUsuario: (nombreCompleto: string, email: string, password: string) => Promise<void>
   login: (email: string, password: string) => Promise<void>
   loginGoogle: (idToken: string) => Promise<void>
+  /** Onboarding: registra la empresa del Administrador y actualiza la sesión. */
+  crearEmpresa: (datos: DatosEmpresa) => Promise<void>
   logout: () => Promise<void>
+  /** Cierra todas las sesiones de BovedaWMS del usuario (Google no se cierra). */
+  logoutAll: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UsuarioAutenticado | null>(null)
+  const queryClient = useQueryClient()
 
-  const applySession = useCallback((session: AuthResponse) => {
-    tokenStore.set(session.accessToken)
-    setUser(session.usuario)
-  }, [])
+  // La fecha de expiración y el temporizador viven en refs: actualizar la
+  // sesión en cada respuesta no debe re-renderizar toda la app.
+  const expiraRef = useRef<number | null>(null)
+  const timerRef = useRef<number | undefined>(undefined)
+
+  const cerrarSesionLocal = useCallback(() => {
+    window.clearTimeout(timerRef.current)
+    expiraRef.current = null
+    setUser(null)
+    // Sin sesión no debe quedar caché de datos del usuario anterior.
+    queryClient.clear()
+  }, [queryClient])
+
+  /**
+   * Revisa la fecha ABSOLUTA de expiración contra el reloj. Aunque el
+   * navegador congele los temporizadores en segundo plano, al volver a la
+   * pestaña (focus/visibilitychange/pageshow) se compara de nuevo y se cierra
+   * si ya venció; nunca se confía solo en que el timeout haya corrido.
+   */
+  const programarRevision = useCallback(() => {
+    window.clearTimeout(timerRef.current)
+    const deadline = expiraRef.current
+    if (deadline === null) return
+
+    const restante = deadline - Date.now()
+    if (restante <= 0) {
+      cerrarSesionLocal()
+      return
+    }
+    timerRef.current = window.setTimeout(programarRevision, Math.min(restante, 30_000))
+  }, [cerrarSesionLocal])
+
+  const aplicarExpiracion = useCallback(
+    (valor: string | null | undefined) => {
+      if (!valor) {
+        window.clearTimeout(timerRef.current)
+        expiraRef.current = null
+        return
+      }
+      const ms = Date.parse(valor)
+      if (!Number.isFinite(ms)) return
+      expiraRef.current = ms
+      programarRevision()
+    },
+    [programarRevision],
+  )
+
+  const aplicarSesion = useCallback(
+    (sesion: SesionResponse) => {
+      setUser(sesion.usuario)
+      aplicarExpiracion(sesion.expiraEn)
+    },
+    [aplicarExpiracion],
+  )
 
   const registerPrimerUsuario = useCallback(
     async (nombreCompleto: string, email: string, password: string) => {
-      const session = await apiFetch<AuthResponse>('/api/v1/auth/register', {
+      const sesion = await apiFetch<SesionResponse>('/api/v1/auth/register', {
         method: 'POST',
         body: JSON.stringify({ nombreCompleto, email, password }),
       })
-      applySession(session)
+      aplicarSesion(sesion)
     },
-    [applySession],
+    [aplicarSesion],
   )
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const session = await apiFetch<AuthResponse>('/api/v1/auth/login', {
+      const sesion = await apiFetch<SesionResponse>('/api/v1/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       })
-      applySession(session)
+      aplicarSesion(sesion)
     },
-    [applySession],
+    [aplicarSesion],
   )
 
   const loginGoogle = useCallback(
     async (idToken: string) => {
-      const session = await apiFetch<AuthResponse>('/api/v1/auth/google', {
+      const sesion = await apiFetch<SesionResponse>('/api/v1/auth/google', {
         method: 'POST',
         body: JSON.stringify({ idToken }),
       })
-      applySession(session)
+      aplicarSesion(sesion)
     },
-    [applySession],
+    [aplicarSesion],
+  )
+
+  const crearEmpresa = useCallback(
+    async (datos: DatosEmpresa) => {
+      await apiFetch('/api/v1/empresa', {
+        method: 'POST',
+        body: JSON.stringify(datos),
+      })
+      // El alta ya reemite la cookie con `empresaId`; /auth/me actualiza el
+      // usuario del contexto (empresaPendiente -> false) y la expiración.
+      const sesion = await apiFetch<SesionResponse>('/api/v1/auth/me')
+      aplicarSesion(sesion)
+    },
+    [aplicarSesion],
   )
 
   const logout = useCallback(async () => {
     try {
       await apiFetch('/api/v1/auth/logout', { method: 'POST' })
     } catch {
-      // Sin sesión válida también cerramos en cliente (limpieza local).
+      // Sin sesión válida también cerramos en cliente.
     } finally {
-      tokenStore.clear()
-      setUser(null)
+      cerrarSesionLocal()
     }
-  }, [])
+  }, [cerrarSesionLocal])
 
-  // Si el refresh muere a media sesión (api.ts no puede renovar), limpiar el
-  // usuario: RequireRole redirige a /login. Nunca quedar «logueado» sin token útil.
+  const logoutAll = useCallback(async () => {
+    try {
+      await apiFetch('/api/v1/auth/logout-all', { method: 'POST' })
+    } catch {
+      // La sesión local se limpia igualmente.
+    } finally {
+      cerrarSesionLocal()
+    }
+  }, [cerrarSesionLocal])
+
+  // Avisos desde el cliente HTTP: nueva expiración o sesión muerta (401).
   useEffect(() => {
-    registrarManejadorSesionExpirada(() => {
-      setUser(null)
-    })
-  }, [])
+    registrarManejadorSesionExpirada(cerrarSesionLocal)
+    registrarManejadorExpiracion((valor) => aplicarExpiracion(valor))
+  }, [cerrarSesionLocal, aplicarExpiracion])
 
-  // Al cargar: intentar renovar sesión con la cookie de refresh (si existe).
-  // renovarSesion es single-flight (ver lib/api.ts), así el doble montaje de
-  // StrictMode en desarrollo no rota la cookie dos veces ni revoca la cadena.
+  // Al volver a la pestaña se reevalúa la fecha absoluta (el timer pudo
+  // quedar congelado mientras estaba en segundo plano).
+  useEffect(() => {
+    const alVolver = () => programarRevision()
+    document.addEventListener('visibilitychange', alVolver)
+    window.addEventListener('focus', alVolver)
+    window.addEventListener('pageshow', alVolver)
+    return () => {
+      document.removeEventListener('visibilitychange', alVolver)
+      window.removeEventListener('focus', alVolver)
+      window.removeEventListener('pageshow', alVolver)
+      window.clearTimeout(timerRef.current)
+    }
+  }, [programarRevision])
+
+  // Bootstrap: pregunta por la cookie de sesión. Un 401 es lo esperado sin sesión.
   useEffect(() => {
     let cancelled = false
-    renovarSesion<AuthResponse>()
-      .then((session) => {
-        if (cancelled) return
-        if (session) {
-          applySession(session)
-        } else {
-          tokenStore.clear()
-        }
+    apiFetch<SesionResponse>('/api/v1/auth/me')
+      .then((sesion) => {
+        if (!cancelled) aplicarSesion(sesion)
       })
       .catch(() => {
-        if (!cancelled) tokenStore.clear()
+        if (!cancelled) cerrarSesionLocal()
       })
     return () => {
       cancelled = true
     }
-  }, [applySession])
+  }, [aplicarSesion, cerrarSesionLocal])
 
   return (
-    <AuthContext.Provider value={{ user, registerPrimerUsuario, login, loginGoogle, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        registerPrimerUsuario,
+        login,
+        loginGoogle,
+        crearEmpresa,
+        logout,
+        logoutAll,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )

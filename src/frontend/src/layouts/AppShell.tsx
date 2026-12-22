@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { SelectAutocomplete } from '../components/ui/SelectAutocomplete.tsx'
 import { obtenerEstructura } from '../features/almacen/api.ts'
 
-const MODULOS_PROXIMOS = ['Pedidos', 'Inventario', 'Productos']
+const MODULOS_PROXIMOS = ['Inventario']
 const ALMACEN_ACTUAL_KEY = 'bovedawms.almacenActualId'
 
 /**
@@ -40,35 +41,42 @@ function SelectorAlmacen() {
   return (
     <span className="flex flex-wrap items-center gap-2">
       {nombreEmpresa && <span className="text-sm font-medium text-slate-600">{nombreEmpresa}</span>}
-      <label htmlFor="almacen-actual" className="text-sm text-slate-500">
+      <span className="text-sm text-slate-500" aria-hidden="true">
         Almacén
-      </label>
-      <select
-        id="almacen-actual"
+      </span>
+      <SelectAutocomplete
+        label="Almacén"
+        hideLabel
+        compact
+        className="w-56"
+        placeholder="Buscar almacén…"
+        options={activos.map((a) => ({
+          value: a.id,
+          label: `${a.codigo} · ${a.nombre}`,
+        }))}
         value={vigente.id}
-        onChange={(e) => {
-          setAlmacenActualId(e.target.value)
-          localStorage.setItem(ALMACEN_ACTUAL_KEY, e.target.value)
+        onChange={(valor) => {
+          setAlmacenActualId(valor)
+          localStorage.setItem(ALMACEN_ACTUAL_KEY, valor)
         }}
-        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-      >
-        {activos.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.codigo} · {a.nombre}
-          </option>
-        ))}
-      </select>
+        emptyText="Sin almacenes activos"
+      />
     </span>
   )
 }
 
 /** Shell interno: sidebar de módulos + sesión actual en la topbar. */
 export function AppShell() {
-  const { user, logout } = useAuth()
+  const { user, logout, logoutAll } = useAuth()
   const navigate = useNavigate()
 
   const handleLogout = async () => {
     await logout()
+    navigate('/login', { replace: true })
+  }
+
+  const handleLogoutAll = async () => {
+    await logoutAll()
     navigate('/login', { replace: true })
   }
 
@@ -96,6 +104,46 @@ export function AppShell() {
           >
             Almacenes
           </NavLink>
+          <NavLink
+            to="/taxonomia"
+            className={({ isActive }) =>
+              `rounded-md px-3 py-2 ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800'}`
+            }
+          >
+            Taxonomía
+          </NavLink>
+          <NavLink
+            to="/productos"
+            className={({ isActive }) =>
+              `rounded-md px-3 py-2 ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800'}`
+            }
+          >
+            Productos
+          </NavLink>
+          <NavLink
+            to="/unidades"
+            className={({ isActive }) =>
+              `rounded-md px-3 py-2 ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800'}`
+            }
+          >
+            Unidades de medida
+          </NavLink>
+          <NavLink
+            to="/pedidos"
+            className={({ isActive }) =>
+              `rounded-md px-3 py-2 ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800'}`
+            }
+          >
+            Pedidos
+          </NavLink>
+          <NavLink
+            to="/clientes"
+            className={({ isActive }) =>
+              `rounded-md px-3 py-2 ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800'}`
+            }
+          >
+            Clientes
+          </NavLink>
           {MODULOS_PROXIMOS.map((modulo) => (
             <span
               key={modulo}
@@ -109,14 +157,24 @@ export function AppShell() {
             </span>
           ))}
           {user?.roles.includes('Administrador') && (
-            <NavLink
-              to="/admin/usuarios"
-              className={({ isActive }) =>
-                `rounded-md px-3 py-2 ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800'}`
-              }
-            >
-              Usuarios
-            </NavLink>
+            <>
+              <NavLink
+                to="/admin/usuarios"
+                className={({ isActive }) =>
+                  `rounded-md px-3 py-2 ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800'}`
+                }
+              >
+                Usuarios
+              </NavLink>
+              <NavLink
+                to="/admin/configuracion"
+                className={({ isActive }) =>
+                  `rounded-md px-3 py-2 ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800'}`
+                }
+              >
+                Configuración
+              </NavLink>
+            </>
           )}
         </nav>
         <div className="mt-auto px-5 py-4 text-xs text-slate-400">
@@ -125,9 +183,17 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="mt-2 rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+            className="mt-2 block w-full rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
           >
             Cerrar sesión
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleLogoutAll()}
+            title="Cierra todas las sesiones de BovedaWMS de tu cuenta; la sesión de Google no se cierra."
+            className="mt-1.5 block w-full rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+          >
+            Cerrar sesión en todos los dispositivos
           </button>
         </div>
       </aside>

@@ -9,13 +9,18 @@ interface GoogleCredentialResponse {
   credential: string
 }
 
+interface GoogleIdentity {
+  initialize: (config: {
+    client_id: string
+    callback: (response: GoogleCredentialResponse) => void
+  }) => void
+  renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void
+}
+
+/** GIS expone su API en `window.google.accounts.id` (no en `window.google.id`). */
 interface GoogleAccounts {
-  id: {
-    initialize: (config: {
-      client_id: string
-      callback: (response: GoogleCredentialResponse) => void
-    }) => void
-    renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void
+  accounts: {
+    id: GoogleIdentity
   }
 }
 
@@ -28,13 +33,12 @@ declare global {
 const GIS_SRC = 'https://accounts.google.com/gsi/client'
 
 /**
- * Carga GIS una sola vez por página y resuelve cuando `window.google.id`
- * está realmente disponible. El namespace `window.google` puede aparecer
- * antes que `id` (carrera que rompía el login con
- * "Cannot read properties of undefined (reading 'initialize')"), así que no
- * basta con que exista el objeto: se espera a `id`. Si el script no carga
- * (red, bloqueador), resuelve `false` a los 5 s y la pantalla muestra el
- * fallback. El doble montaje de StrictMode comparte la misma promesa.
+ * Carga GIS una sola vez por página y resuelve cuando
+ * `window.google.accounts.id` está realmente disponible. El namespace
+ * `window.google` puede aparecer antes que `accounts.id`, así que no basta
+ * con que exista el objeto. Si el script no carga (red, bloqueador),
+ * resuelve `false` a los 8 s y la pantalla muestra el fallback. El doble
+ * montaje de StrictMode comparte la misma promesa.
  */
 let gisCargando: Promise<boolean> | null = null
 let gisInicializado = false
@@ -49,11 +53,11 @@ function cargarGis(): Promise<boolean> {
     }
 
     const inicio = Date.now()
-    while (Date.now() - inicio < 5000) {
-      if (window.google?.id) return true
+    while (Date.now() - inicio < 8000) {
+      if (window.google?.accounts?.id) return true
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
-    return Boolean(window.google?.id)
+    return Boolean(window.google?.accounts?.id)
   })().then((ok) => {
     // Si falló se permite reintentar en el próximo montaje; si cargó, se cachea.
     if (!ok) gisCargando = null
@@ -63,8 +67,9 @@ function cargarGis(): Promise<boolean> {
 }
 
 /**
- * Login (spec-001): correo/contraseña o Google (ID token vía GIS),
- * sesión con JWT en memoria + cookie de refresh. Errores junto al form.
+ * Login (spec-001, ADR-0007): correo/contraseña o Google (ID token vía GIS).
+ * El backend deja el JWT en una cookie HttpOnly; el frontend no guarda tokens.
+ * Errores junto al formulario.
  */
 export function LoginPage() {
   const { user, registerPrimerUsuario, login, loginGoogle } = useAuth()
@@ -103,13 +108,14 @@ export function LoginPage() {
     void (async () => {
       const ok = await cargarGis()
       if (cancelled) return
-      if (!ok || !window.google?.id || !googleButtonRef.current) {
+      const gis = window.google?.accounts?.id
+      if (!ok || !gis || !googleButtonRef.current) {
         setGisDisponible(false)
         return
       }
       try {
         if (!gisInicializado) {
-          window.google.id.initialize({
+          gis.initialize({
             client_id: googleClientId,
             callback: (response) => {
               void handleGoogleCredential(response.credential)
@@ -118,7 +124,7 @@ export function LoginPage() {
           gisInicializado = true
         }
         googleButtonRef.current.replaceChildren()
-        window.google.id.renderButton(googleButtonRef.current, {
+        gis.renderButton(googleButtonRef.current, {
           theme: 'outline',
           size: 'large',
           width: 320,

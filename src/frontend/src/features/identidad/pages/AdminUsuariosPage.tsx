@@ -4,6 +4,7 @@ import Swal from 'sweetalert2'
 
 import { useAuth, type UsuarioAutenticado } from '../../../auth/AuthProvider.tsx'
 import { Drawer } from '../../../components/ui/Drawer.tsx'
+import { SelectAutocomplete } from '../../../components/ui/SelectAutocomplete.tsx'
 import { ApiError, apiFetch } from '../../../lib/api.ts'
 
 interface PagedUsuarios {
@@ -43,7 +44,7 @@ export function AdminUsuariosPage() {
     mutationFn: () =>
       apiFetch('/api/v1/admin/usuarios', {
         method: 'POST',
-        body: JSON.stringify({ nombreCompleto: nombre, email, password, rol, empresaId: null }),
+        body: JSON.stringify({ nombreCompleto: nombre, email, password, rol }),
       }),
     onSuccess: async () => {
       setDrawerOpen(false)
@@ -273,15 +274,12 @@ export function AdminUsuariosPage() {
             <p className="mt-1 text-xs text-slate-400">Mínimo 6 caracteres; el usuario podrá pedir cambio al Administrador.</p>
           </div>
           <div>
-            <label htmlFor="rol" className="block text-sm font-medium text-slate-700">Rol</label>
-            <select
-              id="rol" value={rol} onChange={(e) => setRol(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
+            <SelectAutocomplete
+              label="Rol"
+              options={ROLES.map((r) => ({ value: r, label: r }))}
+              value={rol}
+              onChange={setRol}
+            />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
