@@ -125,3 +125,62 @@ public class EventoTrazabilidadConfiguration : IEntityTypeConfiguration<EventoTr
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public class IncidenciaConfiguration : IEntityTypeConfiguration<Incidencia>
+{
+    public void Configure(EntityTypeBuilder<Incidencia> builder)
+    {
+        builder.ToTable("incidencias", t =>
+        {
+            t.HasCheckConstraint(
+                "ck_incidencias_estado",
+                "\"Estado\" IN ('abierta', 'resuelta', 'cerrada')");
+        });
+        builder.HasKey(i => i.Id);
+        // Columnas en snake_case (docs/architecture/modelo-de-datos.md).
+        builder.Property(i => i.Id).HasColumnName("id");
+        builder.Property(i => i.EmpresaId).HasColumnName("empresa_id");
+        builder.Property(i => i.PedidoId).HasColumnName("pedido_id");
+        builder.Property(i => i.Tipo).HasColumnName("tipo");
+        builder.Property(i => i.Descripcion).HasColumnName("descripcion");
+        builder.Property(i => i.Estado).HasColumnName("estado");
+        builder.Property(i => i.Resolucion).HasColumnName("resolucion");
+        builder.Property(i => i.CreadaPorId).HasColumnName("creada_por");
+        builder.Property(i => i.CreadoEn).HasColumnName("creado_en");
+        builder.Property(i => i.ResueltoPorId).HasColumnName("resuelto_por");
+        builder.Property(i => i.ResueltoEn).HasColumnName("resuelto_en");
+        builder.Property(i => i.CerradoPorId).HasColumnName("cerrado_por");
+        builder.Property(i => i.CerradoEn).HasColumnName("cerrado_en");
+        builder.Property(i => i.Tipo).HasMaxLength(50).IsRequired();
+        builder.Property(i => i.Descripcion).HasMaxLength(1000).IsRequired();
+        builder.Property(i => i.Estado).HasMaxLength(20).IsRequired();
+        builder.Property(i => i.Resolucion).HasMaxLength(1000);
+
+        builder.HasIndex(i => new { i.PedidoId, i.CreadoEn });
+
+        builder.HasOne(i => i.Empresa)
+            .WithMany()
+            .HasForeignKey(i => i.EmpresaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(i => i.Pedido)
+            .WithMany()
+            .HasForeignKey(i => i.PedidoId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(i => i.CreadaPor)
+            .WithMany()
+            .HasForeignKey(i => i.CreadaPorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(i => i.ResueltoPor)
+            .WithMany()
+            .HasForeignKey(i => i.ResueltoPorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(i => i.CerradoPor)
+            .WithMany()
+            .HasForeignKey(i => i.CerradoPorId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -1,7 +1,6 @@
-using System.Security.Claims;
 using BovedaWMS.Application.Common;
-using BovedaWMS.Application.Identidad;
 using BovedaWMS.Application.Pedidos;
+using BovedaWMS.Application.Trazabilidad;
 using BovedaWMS.Domain.Identidad;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,22 +15,13 @@ namespace BovedaWMS.Api.Controllers.Pedidos;
 [ApiController]
 [Route("api/v1/pedidos")]
 [Authorize(Roles = "Administrador,Supervisor,Operario")]
-public class PedidosController(IPedidosService pedidosService) : ControllerBase
+public class PedidosController(IPedidosService pedidosService, ITrazabilidadService trazabilidadService) : ControllerBase
 {
-    private Guid EmpresaActorId =>
-        Guid.TryParse(User.FindFirstValue("empresaId"), out var id)
-            ? id
-            : throw new AuthException("EMPRESA_PENDIENTE", "La cuenta aún no tiene empresa registrada.", 403);
+    private Guid EmpresaActorId => Actores.EmpresaActorId(this);
 
-    private Guid UsuarioActorId =>
-        Guid.TryParse(
-            User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier),
-            out var id)
-            ? id
-            : throw new AuthException("SESION_INVALIDA", "Sesión sin usuario válido.", 401);
+    private Guid UsuarioActorId => Actores.UsuarioActorId(this);
 
-    private string ActorRol =>
-        User.FindFirstValue(ClaimTypes.Role) ?? Roles.Supervisor;
+    private string ActorRol => Actores.ActorRol(this);
 
     /// <summary>Lista paginada de pedidos (filtros estado, almacén, cliente y búsqueda).</summary>
     [HttpGet]
@@ -84,5 +74,45 @@ public class PedidosController(IPedidosService pedidosService) : ControllerBase
         Guid id, EditarPedidoRequest request, CancellationToken ct)
     {
         return Ok(await pedidosService.EditarPedidoAsync(id, request, EmpresaActorId, ct));
+    }
+
+    /// <summary>Cambia el estado del pedido siguiendo la tabla de transiciones y el actor (R-09).</summary>
+    [HttpPost("{id:guid}/transiciones")]
+    [ProducesResponseType(typeof(PedidoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Transicionar(
+        Guid id, TransaccionPedidoRequest request, CancellationToken ct)
+    {
+        var dto = await pedidosService.TransicionarEstadoAsync(
+            id, request, EmpresaActorId, UsuarioActorId, ActorRol, ct);
+        return Ok(dto);
+    }
+
+    /// <summary>Línea de tiempo (eventos) del pedido, ordenada por fecha (CA-05).</summary>
+    [HttpGet("{id:guid}/eventos")]
+    [ProducesResponseType(typeof(PagedResult<EventoDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Eventos(
+        Guid id, int page = 1, int pageSize = 20, CancellationToken ct = default)
+    {
+        return Ok(await pedidosService.ObtenerEventosAsync(id, EmpresaActorId, page, pageSize, ct));
+    }
+
+    /// <summary>Registra una incidencia de un pedido; solo Operario (CA-06).</summary>
+    [HttpPost("{id:guid}/incidencias")]
+    [Authorize(Roles = Roles.Operario)]
+    [ProducesResponseType(typeof(IncidenciaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CrearIncidencia(
+        Guid id, CrearIncidenciaRequest request, CancellationToken ct)
+    {
+        var dto = await trazabilidadService.CrearIncidenciaAsync(
+            id, request, EmpresaActorId, UsuarioActorId, ActorRol, ct);
+        return StatusCode(StatusCodes.Status201Created, dto);
     }
 }

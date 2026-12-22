@@ -14,4 +14,7 @@ public class PedidosException(string code, string message, int httpStatus = 400)
 
     public static PedidosException PedidoNoEditable() =>
         new("PEDIDO_NO_EDITABLE", "Solo se puede editar un pedido en estado «Registrado».", 409);
+
+    public static PedidosException PedidoTransicionInvalida() =>
+        new("PEDIDO_TRANSICION_INVALIDA", "La transición de estado no está permitida para este pedido.", 409);
 }

@@ -1,5 +1,6 @@
 using BovedaWMS.Application.Catalogo;
 using BovedaWMS.Application.Common;
+using BovedaWMS.Application.Identidad;
 using BovedaWMS.Application.Pedidos;
 using BovedaWMS.Domain.Catalogo;
 using BovedaWMS.Domain.Pedidos;
@@ -278,6 +279,112 @@ public class PedidosService(BovedaWMSDbContext db) : IPedidosService
         return await ObtenerPedidoAsync(pedido.Id, empresaId, ct);
     }
 
+    /// <summary>
+    /// Transición de estado según el mapa de <see cref="TransaccionesPedido"/>
+    /// y el actor autorizado (R-09). El cambio de estado y su evento de
+    /// trazabilidad se guardan en una única transacción (R-01).
+    /// </summary>
+    public async Task<PedidoDto> TransicionarEstadoAsync(
+        Guid pedidoId, TransaccionPedidoRequest request, Guid empresaId,
+        Guid usuarioId, string actorRol, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.EstadoNuevo))
+            throw PedidosException.DatosInvalidos("El estado nuevo es obligatorio.");
+        if (!EstadosPedido.Todos.Contains(request.EstadoNuevo))
+            throw PedidosException.DatosInvalidos(
+                $"El estado «{request.EstadoNuevo}» no es un estado conocido.");
+
+        var pedido = await db.Set<Pedido>()
+                .Include(p => p.Cliente)
+                .Include(p => p.Almacen)
+                .Include(p => p.Lineas)
+                .FirstOrDefaultAsync(p => p.Id == pedidoId && p.EmpresaId == empresaId, ct)
+            ?? throw PedidosException.NoEncontrado("Pedido no encontrado en tu empresa.");
+
+        // Tabla de transiciones (dominio) + actor por rol (R-09).
+        if (!TransaccionesPedido.TieneTransaccion(pedido.Estado, request.EstadoNuevo))
+            throw PedidosException.PedidoTransicionInvalida();
+        if (!TransaccionesPedido.TieneActor(pedido.Estado, request.EstadoNuevo, actorRol))
+            throw AuthException.SinPermiso(actorRol);
+
+        var transaccion = TransaccionesPedido.ObtenerTransaccion(pedido.Estado, request.EstadoNuevo)!;
+        if (transaccion.RequiereMotivo && string.IsNullOrWhiteSpace(request.Motivo))
+            throw PedidosException.DatosInvalidos("La cancelación requiere un motivo.");
+
+        var estadoAnterior = pedido.Estado;
+        var nota = request.Nota?.Trim();
+        if (request.EstadoNuevo == EstadosPedido.Cancelado)
+            nota = request.Motivo?.Trim();
+
+        // Si ya hay transacción activa se usa; si el proveedor lo soporta se
+        // inicia una explícita para que el cambio y el evento queden juntos.
+        var gestionarTransaccion = db.Database.CurrentTransaction is null && db.Database.IsRelational();
+        if (gestionarTransaccion)
+            db.Database.BeginTransaction();
+        try
+        {
+            pedido.Estado = request.EstadoNuevo;
+            if (request.EstadoNuevo == EstadosPedido.Cancelado)
+                pedido.MotivoCancelacion = request.Motivo?.Trim();
+            pedido.ActualizadoEn = DateTime.UtcNow;
+
+            var evento = new EventoTrazabilidad
+            {
+                EmpresaId = empresaId,
+                PedidoId = pedido.Id,
+                EstadoAnterior = estadoAnterior,
+                EstadoNuevo = request.EstadoNuevo,
+                UsuarioId = usuarioId,
+                ActorRol = actorRol,
+                Nota = nota,
+                CreadoEn = DateTime.UtcNow,
+            };
+            db.Set<EventoTrazabilidad>().Add(evento);
+
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            if (gestionarTransaccion)
+                db.Database.RollbackTransaction();
+            throw;
+        }
+        if (gestionarTransaccion)
+            db.Database.CommitTransaction();
+
+        return await ObtenerPedidoAsync(pedido.Id, empresaId, ct);
+    }
+
+    /// <summary>Línea de tiempo de eventos del pedido, ordenada por fecha (CA-05).</summary>
+    public async Task<PagedResult<EventoDto>> ObtenerEventosAsync(
+        Guid pedidoId, Guid empresaId, int page, int pageSize,
+        CancellationToken ct = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var existe = await db.Set<Pedido>()
+            .AsNoTracking()
+            .AnyAsync(p => p.Id == pedidoId && p.EmpresaId == empresaId, ct);
+        if (!existe)
+            throw PedidosException.NoEncontrado("Pedido no encontrado en tu empresa.");
+
+        var query = db.Set<EventoTrazabilidad>()
+            .AsNoTracking()
+            .Where(e => e.PedidoId == pedidoId)
+            .OrderBy(e => e.CreadoEn)
+            .ThenBy(e => e.Id);
+
+        var total = await query.CountAsync(ct);
+        var eventos = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return new PagedResult<EventoDto>(
+            eventos.Select(MapEvento).ToList(), total, page, pageSize);
+    }
+
     private async Task<DatosPedidoValidados> ValidarPedidoAsync(
         Guid clienteId, Guid almacenId, string? direccionEntrega,
         DateOnly? ventanaInicio, DateOnly? ventanaFin, string? notas,
@@ -474,6 +581,10 @@ public class PedidosService(BovedaWMSDbContext db) : IPedidosService
     private static ClienteDto MapCliente(Cliente c) => new(
         c.Id, c.EmpresaId, c.Tipo, c.Nombre, c.Email, c.Telefono, c.Direccion,
         c.CreadoEn, c.ActualizadoEn);
+
+    private static EventoDto MapEvento(EventoTrazabilidad e) => new(
+        e.Id, e.PedidoId, e.EstadoAnterior, e.EstadoNuevo, e.UsuarioId, e.ActorRol,
+        e.Nota, e.CreadoEn);
 
     private static PedidoResumenDto MapResumen(Pedido p) => new(
         p.Id, p.Numero, p.Estado, p.ClienteId, p.Cliente.Nombre,

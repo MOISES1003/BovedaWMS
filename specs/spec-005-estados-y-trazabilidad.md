@@ -1,6 +1,6 @@
 # Spec 005: Estados del pedido y trazabilidad
 
-- Estado: En revisión
+- Estado: En revisión (Backend implementado y probado 71/71 en verde; pendiente frontend y cierre spec)
 - Fecha: 2026-12-17
 
 ## Contexto y problema
@@ -94,12 +94,12 @@ Ref.: `ciclo-de-vida-y-reglas.md` (tabla de transiciones),
 ## Plan de ejecución
 
 - [ ] 0. Puerta: spec-004 aprobada.
-- [ ] T1. Completar modelo de eventos/incidencias + migración.
+- [x] T1. Completar modelo de eventos/incidencias + migración.
       Verificación: append-only a nivel de API (sin endpoints de edición).
-- [ ] T2. Dominio: mapa de transiciones + actor por rol; servicio
+- [x] T2. Dominio: mapa de transiciones + actor por rol; servicio
       transaccional. Verificación: CA-01…CA-05, CA-07 (tests unitarios de
       la tabla completa).
-- [ ] T3. Incidencias (crear/resolver/cerrar). Verificación: CA-06.
+- [x] T3. Incidencias (crear/resolver/cerrar). Verificación: CA-06.
 - [ ] T4. Frontend: timeline, botones por rol/estado, drawer de acción,
       alerta de cancelación. Verificación: flujo Registrado→Preparado en
       navegador con dos roles.

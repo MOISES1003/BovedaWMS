@@ -4,6 +4,7 @@ using BovedaWMS.Application.Almacen;
 using BovedaWMS.Application.Catalogo;
 using BovedaWMS.Application.Identidad;
 using BovedaWMS.Application.Pedidos;
+using BovedaWMS.Application.Trazabilidad;
 using BovedaWMS.Domain.Identidad;
 using BovedaWMS.Api.Seguridad;
 using BovedaWMS.Infrastructure;
@@ -197,6 +198,11 @@ app.Use(async (context, next) =>
         await EscribirProblemDetails(context, ex.HttpStatus, ex.Code, ex.Message);
     }
     catch (PedidosException ex)
+    {
+        if (context.Response.HasStarted) throw;
+        await EscribirProblemDetails(context, ex.HttpStatus, ex.Code, ex.Message);
+    }
+    catch (TrazabilidadException ex)
     {
         if (context.Response.HasStarted) throw;
         await EscribirProblemDetails(context, ex.HttpStatus, ex.Code, ex.Message);

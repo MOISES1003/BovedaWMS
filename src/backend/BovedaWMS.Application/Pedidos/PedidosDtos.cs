@@ -92,3 +92,21 @@ public record EditarPedidoRequest(
     DateOnly? VentanaEntregaFin,
     string? Notas,
     IReadOnlyList<CrearPedidoLineaRequest>? Lineas);
+
+/// <summary>Transición de estado solicitada (spec-005): destino, nota opcional
+/// y motivo obligatorio para «Cancelado».</summary>
+public record TransaccionPedidoRequest(
+    string EstadoNuevo,
+    string? Nota,
+    string? Motivo);
+
+/// <summary>Evento de trazabilidad de un pedido (R-01).</summary>
+public record EventoDto(
+    Guid Id,
+    Guid PedidoId,
+    string? EstadoAnterior,
+    string EstadoNuevo,
+    Guid UsuarioId,
+    string ActorRol,
+    string? Nota,
+    DateTime CreadoEn);

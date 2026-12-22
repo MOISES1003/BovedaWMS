@@ -20,4 +20,7 @@ public class AuthException(string code, string message, int httpStatus = 401) : 
 
     public static AuthException SinCuentaVinculada() =>
         new("SIN_CUENTA_VINCULADA", "No existe una cuenta con este correo. Contacta al Administrador.");
+
+    public static AuthException SinPermiso(string actorRol) =>
+        new("SIN_PERMISO", $"El rol «{actorRol}» no tiene permiso para esta operación.", 403);
 }

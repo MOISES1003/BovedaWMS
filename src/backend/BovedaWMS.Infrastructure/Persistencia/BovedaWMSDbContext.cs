@@ -41,6 +41,7 @@ public class BovedaWMSDbContext(DbContextOptions<BovedaWMSDbContext> options)
     public DbSet<Pedido> Pedidos => Set<Pedido>();
     public DbSet<PedidoLinea> PedidoLineas => Set<PedidoLinea>();
     public DbSet<EventoTrazabilidad> EventosTrazabilidad => Set<EventoTrazabilidad>();
+    public DbSet<Incidencia> Incidencias => Set<Incidencia>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

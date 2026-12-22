@@ -2,12 +2,14 @@ using BovedaWMS.Application.Almacen;
 using BovedaWMS.Application.Catalogo;
 using BovedaWMS.Application.Identidad;
 using BovedaWMS.Application.Pedidos;
+using BovedaWMS.Application.Trazabilidad;
 using BovedaWMS.Domain.Identidad;
 using BovedaWMS.Infrastructure.Almacen;
 using BovedaWMS.Infrastructure.Catalogo;
 using BovedaWMS.Infrastructure.Pedidos;
 using BovedaWMS.Infrastructure.Persistencia;
 using BovedaWMS.Infrastructure.Seguridad;
+using BovedaWMS.Infrastructure.Trazabilidad;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -45,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<ICatalogoService, CatalogoService>();
         services.AddScoped<IUnidadesMedidaService, UnidadesMedidaService>();
         services.AddScoped<IPedidosService, PedidosService>();
+        services.AddScoped<ITrazabilidadService, TrazabilidadService>();
 
         return services;
     }

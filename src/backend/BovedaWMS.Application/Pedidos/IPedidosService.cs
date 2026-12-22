@@ -29,4 +29,13 @@ public interface IPedidosService
     Task<PedidoDto> EditarPedidoAsync(
         Guid pedidoId, EditarPedidoRequest request, Guid empresaId,
         CancellationToken ct = default);
+
+    Task<PedidoDto> TransicionarEstadoAsync(
+        Guid pedidoId, TransaccionPedidoRequest request, Guid empresaId,
+        Guid usuarioId, string actorRol,
+        CancellationToken ct = default);
+
+    Task<PagedResult<EventoDto>> ObtenerEventosAsync(
+        Guid pedidoId, Guid empresaId, int page, int pageSize,
+        CancellationToken ct = default);
 }
